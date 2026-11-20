@@ -4,8 +4,8 @@ import { UserModel } from '../../modules/user/user.model';
 export type VeterinaryAccess = {
   userId: string;
   empresaId: string | null;
-  propietarioId: string | null;
-  esPropietario: boolean;
+  tutorId: string | null;
+  esTutor: boolean;
   esAdministrador: boolean;
 };
 
@@ -22,15 +22,15 @@ export async function getVeterinaryAccess(req: Request): Promise<VeterinaryAcces
     return null;
   }
 
-  const esPropietario = usuario.tipoUsuario === 'Propietario';
+  const esTutor = usuario.tipoUsuario === 'Tutor';
   const rol = usuario.veterinaria?.rolVeterinario?.toLowerCase() ?? '';
   const esAdministrador = usuario.tipoUsuario === 'Administración' || rol.includes('administrador');
 
   return {
     userId: String(usuario._id),
     empresaId: usuario.empresa?.empresaId ? String(usuario.empresa.empresaId) : null,
-    propietarioId: esPropietario ? String(usuario._id) : null,
-    esPropietario,
+    tutorId: esTutor ? String(usuario._id) : null,
+    esTutor,
     esAdministrador,
   };
 }

@@ -1,0 +1,15 @@
+nombre,descripcion
+Efectivo,Pago en efectivo directo
+Tarjeta de Crédito,Pago con tarjeta de crédito
+Tarjeta de Débito,Pago con tarjeta de débito
+Transferencia Bancaria,Pago por transferencia bancaria
+Cheque,Pago con cheque
+Vale Privado,Vale de compra privado
+Boleta de Pago,Descuento por boleta de pago
+Promedio (2 cuotas),Pago en 2 cuotas sin interés
+Promedio (3 cuotas),Pago en 3 cuotas sin interés
+Crédito Interno,Crédito otorgado por la clínica
+PayPal,Pago por PayPal
+Webpay,Pago por Webpay
+Efectivo a Domicilio,Pago en efectivo a domicilio del cliente
+Tarjeta de Crédito Diferida,Pago con tarjeta diferida

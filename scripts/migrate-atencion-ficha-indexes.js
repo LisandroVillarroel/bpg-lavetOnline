@@ -20,8 +20,8 @@ const indexes = {
   fichas: [
     { key: { empresa_Id: 1, estado: 1, nombre: 1 }, name: 'empresa_Id_1_estado_1_nombre_1' },
     {
-      key: { propietario_Id: 1, estado: 1, nombre: 1 },
-      name: 'propietario_Id_1_estado_1_nombre_1',
+      key: { tutor_Id: 1, estado: 1, nombre: 1 },
+      name: 'tutor_Id_1_estado_1_nombre_1',
     },
   ],
 };

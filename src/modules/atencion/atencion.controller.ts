@@ -26,10 +26,10 @@ const buildResponse = <T>(
 const atencionPopulate = [
   {
     path: 'ficha_Id',
-    select: 'nombre especie_Id raza_Id propietario_Id',
+    select: 'nombre especie_Id raza_Id tutor_Id',
     populate: [
       {
-        path: 'propietario_Id',
+        path: 'tutor_Id',
         select: 'nombres apellidoPaterno apellidoMaterno',
       },
       {
@@ -202,7 +202,7 @@ async function construirCampoClinico(
 
 async function construirSnapshotClinico(fichaId: unknown, profesionalId: unknown) {
   const ficha = await Ficha.findById(fichaId)
-    .populate('propietario_Id', 'nombres apellidoPaterno apellidoMaterno rutUsuario')
+    .populate('tutor_Id', 'nombres apellidoPaterno apellidoMaterno rutUsuario')
     .populate('especie_Id', 'nombre')
     .populate('raza_Id', 'nombre')
     .lean();
@@ -210,7 +210,7 @@ async function construirSnapshotClinico(fichaId: unknown, profesionalId: unknown
     return undefined;
   }
 
-  const propietario = ficha.propietario_Id as unknown as Record<string, unknown>;
+  const tutor = ficha.tutor_Id as unknown as Record<string, unknown>;
   const especie = ficha.especie_Id as unknown as Record<string, unknown>;
   const raza = ficha.raza_Id as unknown as Record<string, unknown>;
   const profesional = profesionalId
@@ -226,12 +226,12 @@ async function construirSnapshotClinico(fichaId: unknown, profesionalId: unknown
       especie: normalizeString(especie?.nombre),
       raza: normalizeString(raza?.nombre),
     },
-    propietario: {
-      id: propietario?._id,
-      nombre: [propietario?.nombres, propietario?.apellidoPaterno, propietario?.apellidoMaterno]
+    tutor: {
+      id: tutor?._id,
+      nombre: [tutor?.nombres, tutor?.apellidoPaterno, tutor?.apellidoMaterno]
         .filter(Boolean)
         .join(' '),
-      rut: normalizeString(propietario?.rutUsuario),
+      rut: normalizeString(tutor?.rutUsuario),
     },
     ...(profesional
       ? {
@@ -573,12 +573,12 @@ export async function obtenerAtencionesPorEmpresa(req: Request, res: Response) {
     const filtro = {
       estado: 'Activo',
       empresa_Id: empresaId,
-      ...(access.esPropietario ? { propietario_Id: access.userId } : {}),
+      ...(access.esTutor ? { tutor_Id: access.userId } : {}),
     };
     const atenciones = await Atencion.find(filtro)
       .populate({
         path: 'ficha_Id',
-        match: access.esPropietario ? { propietario_Id: access.userId } : {},
+        match: access.esTutor ? { tutor_Id: access.userId } : {},
       })
       .populate(atencionPopulate)
       .sort({ fechaAtencion: -1 });
@@ -604,12 +604,12 @@ export async function obtenerAtencionesPorFicha(req: Request, res: Response) {
   try {
     const { fichaId } = req.params;
     const access = await getVeterinaryAccess(req);
-    const ficha = await Ficha.findById(fichaId).select('empresa_Id propietario_Id').lean();
+    const ficha = await Ficha.findById(fichaId).select('empresa_Id tutor_Id').lean();
     if (
       !access ||
       !ficha ||
       !isAllowedCompany(access, String(ficha.empresa_Id)) ||
-      (access.esPropietario && String(ficha.propietario_Id) !== access.userId)
+      (access.esTutor && String(ficha.tutor_Id) !== access.userId)
     ) {
       return res
         .status(200)
@@ -652,17 +652,15 @@ export async function obtenerVacunasProximas(req: Request, res: Response) {
     desde.setHours(0, 0, 0, 0);
     const hasta = new Date(desde);
     hasta.setDate(hasta.getDate() + dias);
-    const fichas = access.esPropietario
-      ? await Ficha.find({ empresa_Id: empresaId, propietario_Id: access.userId })
-          .select('_id')
-          .lean()
+    const fichas = access.esTutor
+      ? await Ficha.find({ empresa_Id: empresaId, tutor_Id: access.userId }).select('_id').lean()
       : [];
     const filtro: Record<string, unknown> = {
       empresa_Id: empresaId,
       estado: 'Activo',
       'vacunas.proximaFechaDosis': { $gte: desde, $lte: hasta },
     };
-    if (access.esPropietario) {
+    if (access.esTutor) {
       filtro.ficha_Id = { $in: fichas.map((ficha) => ficha._id) };
     }
 
@@ -682,7 +680,7 @@ export async function obtenerVacunasProximas(req: Request, res: Response) {
           ficha_Id: atencion.ficha_Id,
           vacunaIndex: atencion.vacunas?.indexOf(vacuna),
           fichaNombre: atencion.snapshotClinico?.mascota?.nombre,
-          propietarioNombre: atencion.snapshotClinico?.propietario?.nombre,
+          tutorNombre: atencion.snapshotClinico?.tutor?.nombre,
         })),
     );
 
@@ -714,8 +712,8 @@ export async function marcarVacunaNotificada(req: Request, res: Response) {
         .status(200)
         .json(buildResponse({ error: true, codigo: 403, mensaje: 'Vacuna no autorizada' }));
     }
-    const ficha = await Ficha.findById(atencion.ficha_Id).select('propietario_Id').lean();
-    if (access.esPropietario && String(ficha?.propietario_Id) !== access.userId) {
+    const ficha = await Ficha.findById(atencion.ficha_Id).select('tutor_Id').lean();
+    if (access.esTutor && String(ficha?.tutor_Id) !== access.userId) {
       return res
         .status(200)
         .json(buildResponse({ error: true, codigo: 403, mensaje: 'Vacuna no autorizada' }));
@@ -725,7 +723,7 @@ export async function marcarVacunaNotificada(req: Request, res: Response) {
       return res
         .status(200)
         .json(buildResponse({ error: true, codigo: 404, mensaje: 'Vacuna no encontrada' }));
-    vacuna.notificoPropietario = true;
+    vacuna.notificoTutor = true;
     atencion.usuarioModifica_id = new Types.ObjectId(access.userId);
     atencion.fechaHora_Modifica = new Date();
     await atencion.save();
@@ -757,7 +755,7 @@ export async function obtenerResumenReporteria(req: Request, res: Response) {
       estado: 'Activo',
       fechaAtencion: { $gte: desde, $lte: hasta },
     };
-    if (access.esPropietario) filtro['snapshotClinico.propietario.id'] = access.userId;
+    if (access.esTutor) filtro['snapshotClinico.tutor.id'] = access.userId;
 
     const [totales, diagnosticos, motivos] = await Promise.all([
       Atencion.aggregate([
@@ -809,13 +807,13 @@ export async function obtenerAtencionPorId(req: Request, res: Response) {
       .select('empresa_Id ficha_Id')
       .lean();
     const ficha = atencionBase
-      ? await Ficha.findById(atencionBase.ficha_Id).select('propietario_Id').lean()
+      ? await Ficha.findById(atencionBase.ficha_Id).select('tutor_Id').lean()
       : null;
     if (
       !access ||
       !atencionBase ||
       !isAllowedCompany(access, String(atencionBase.empresa_Id)) ||
-      (access.esPropietario && String(ficha?.propietario_Id) !== access.userId)
+      (access.esTutor && String(ficha?.tutor_Id) !== access.userId)
     ) {
       return res
         .status(200)
@@ -870,7 +868,7 @@ export async function crearAtencion(req: Request, res: Response) {
       !ficha ||
       ficha.estado === 'Borrado' ||
       !isAllowedCompany(access, String(ficha.empresa_Id)) ||
-      (access.esPropietario && String(ficha.propietario_Id) !== access.userId)
+      (access.esTutor && String(ficha.tutor_Id) !== access.userId)
     ) {
       return res.status(200).json(
         buildResponse({
@@ -986,7 +984,7 @@ export async function modificarAtencion(req: Request, res: Response) {
       !ficha ||
       ficha.estado === 'Borrado' ||
       !isAllowedCompany(access, String(ficha.empresa_Id)) ||
-      (access.esPropietario && String(ficha.propietario_Id) !== access.userId)
+      (access.esTutor && String(ficha.tutor_Id) !== access.userId)
     ) {
       return res.status(200).json(
         buildResponse({
@@ -1109,13 +1107,13 @@ export async function eliminarAtencion(req: Request, res: Response) {
       .select('empresa_Id ficha_Id insumos estado')
       .lean();
     const ficha = atencionActual
-      ? await Ficha.findById(atencionActual.ficha_Id).select('propietario_Id').lean()
+      ? await Ficha.findById(atencionActual.ficha_Id).select('tutor_Id').lean()
       : null;
     if (
       !access ||
       !atencionActual ||
       !isAllowedCompany(access, String(atencionActual.empresa_Id)) ||
-      (access.esPropietario && String(ficha?.propietario_Id) !== access.userId)
+      (access.esTutor && String(ficha?.tutor_Id) !== access.userId)
     ) {
       return res
         .status(200)

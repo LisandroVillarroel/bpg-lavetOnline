@@ -79,7 +79,7 @@ const TEMAS_VALIDOS = [
 export async function obtenerUsuarios(req: Request, res: Response) {
   try {
     const { empresaId } = req.params;
-    const filtro: any = { estado: 'Activo' };
+    const filtro: any = { estado: 'Activo', tipoUsuario: { $ne: 'Tutor' } };
     if (empresaId) filtro['empresa.empresaId'] = empresaId;
 
     const usuarios = await UserModel.find(filtro);

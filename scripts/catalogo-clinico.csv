@@ -1,0 +1,35 @@
+tipo_codigo,codigo,nombre,descripcion,precio
+MOTIVO_CONSULTA,MC-001,Consulta preventiva,Control general y chequeo preventivo de rutina,0
+MOTIVO_CONSULTA,MC-002,Vacunación,Aplicación o control de esquema de vacunas,0
+MOTIVO_CONSULTA,MC-003,Control o seguimiento,Revisión de evolución de cuadro clínico previo o post-quirúrgico,0
+MOTIVO_CONSULTA,MC-004,Enfermedad o malestar general,Atención por signos o síntomas de decaimiento o dolor,0
+MOTIVO_CONSULTA,MC-005,Urgencia o traumatismo,Atención prioritaria por accidente caída o intoxicación,0
+MOTIVO_CONSULTA,MC-006,Vómito o diarrea,Trastornos digestivos agudos o crónicos,0
+MOTIVO_CONSULTA,MC-007,Problemas de piel o picazón,Prurito alopecias enrojecimiento o descamación,0
+MOTIVO_CONSULTA,MC-008,Tos o dificultad respiratoria,Cuadros respiratorios estornudos o disnea,0
+MOTIVO_CONSULTA,MC-009,Problemas urinarios,Dificultad dolor o sangre al orinar,0
+MOTIVO_CONSULTA,MC-010,Problema en ojos u oídos,Secreción lagrimeo rascado de orejas o sacudidas,0
+DIAGNOSTICO,DX-001,Paciente sano,Sin hallazgos patológicos en el examen clínico,0
+DIAGNOSTICO,DX-002,Dermatitis alérgica,Reacción alérgica por pulgas atópica o alimentaria,0
+DIAGNOSTICO,DX-003,Gastroenteritis aguda,Inflamación gastrointestinal bacteriana viral o dietaria,0
+DIAGNOSTICO,DX-004,Otitis externa,Infección o inflamación del conducto auditivo externo,0
+DIAGNOSTICO,DX-005,Enfermedad periodontal,Cálculo sarro dental y gingivitis,0
+DIAGNOSTICO,DX-006,Traqueobronquitis infecciosa (Tos de las perreras),Cuadro respiratorio contagioso canino,0
+DIAGNOSTICO,DX-007,Infección del tracto urinario (ITU),Cistitis o infección bacteriana urinaria,0
+DIAGNOSTICO,DX-008,Conjuntivitis,Inflamación de la mucosa conjuntival ocular,0
+DIAGNOSTICO,DX-009,Parasitosis gastrointestinal,Presencia de endoparásitos (giardias nemátodos tenias),0
+DIAGNOSTICO,DX-010,Herida por mordedura o traumatismo,Lesión traumática en tejido blando o muscular,0
+VACUNA,VAC-001,Óctuple canina,Inmunización contra moquillo hepatitis parvovirus leptospirosis parainfluenza,18000
+VACUNA,VAC-002,Antirrábica,Inmunización obligatoria contra el virus de la rabia,12000
+VACUNA,VAC-003,Triple felina,Inmunización contra rinotraqueítis calicivirus y panleucopenia felina,18000
+VACUNA,VAC-004,Leucemia felina (FeLV),Vacuna contra el virus de la leucemia felina,20000
+VACUNA,VAC-005,Puppy DP,Primera inmunización para cachorros (Distemper y Parvovirus),15000
+VACUNA,VAC-006,KC intranasal / oral (Bordetella),Protección contra la tos de las perreras,22000
+INSUMO,INS-001,Jeringa 3 ml con aguja,Jeringa desechable estéril 3cc con aguja,500
+INSUMO,INS-002,Guantes de procedimiento descartables,Par de guantes desechables de látex o nitrilo,300
+INSUMO,INS-003,Gasa estéril (pack 5 unidades),Gasa absorbente estéril para curaciones,250
+INSUMO,INS-004,Catéter endovenoso N° 22G / 24G,Cánula intravenosa estéril para venoclisis,2500
+INSUMO,INS-005,Bajada de suero (Macro / Microgotero),Equipo de venoclisis para administración parenteral,3500
+INSUMO,INS-006,Suero Fisiológico 0.9% 500ml,Solución salina estéril para infusión,3000
+INSUMO,INS-007,Venda elástica cohesiva 5cm,Vendaje autoadherente para inmovilización o sujeción,2500
+INSUMO,INS-008,Cono isabelino plástico,Collar protector isabelino para evitar autolesión,5000

@@ -15,13 +15,13 @@ const response = <T>(data: T | null = null, mensaje = 'ok', error = false, codig
 
 async function validarFicha(req: Request, fichaId: string) {
   const access = await getVeterinaryAccess(req);
-  const ficha = await Ficha.findById(fichaId).select('empresa_Id propietario_Id estado').lean();
+  const ficha = await Ficha.findById(fichaId).select('empresa_Id tutor_Id estado').lean();
   const autorizado =
     !!access &&
     !!ficha &&
     ficha.estado !== 'Borrado' &&
     isAllowedCompany(access, String(ficha.empresa_Id)) &&
-    (!access.esPropietario || String(ficha.propietario_Id) === access.userId);
+    (!access.esTutor || String(ficha.tutor_Id) === access.userId);
   return autorizado ? { access, ficha } : null;
 }
 
@@ -34,14 +34,12 @@ export async function listar(req: Request, res: Response) {
   const filtro = {
     empresa_Id: empresaId,
     estado: { $ne: 'Borrado' },
-    ...(access.esPropietario ? { propietario_Id: access.userId } : {}),
+    ...(access.esTutor ? { tutor_Id: access.userId } : {}),
   };
-  const fichas = access.esPropietario
-    ? await Ficha.find({ empresa_Id: empresaId, propietario_Id: access.userId })
-        .select('_id')
-        .lean()
+  const fichas = access.esTutor
+    ? await Ficha.find({ empresa_Id: empresaId, tutor_Id: access.userId }).select('_id').lean()
     : [];
-  const atenciones = access.esPropietario ? fichas.map((ficha) => ficha._id) : undefined;
+  const atenciones = access.esTutor ? fichas.map((ficha) => ficha._id) : undefined;
   const registros = await Hospitalizacion.find({
     ...filtro,
     ...(atenciones ? { ficha_Id: { $in: atenciones } } : {}),
@@ -55,8 +53,8 @@ export async function obtener(req: Request, res: Response) {
   if (!registro || !access || !isAllowedCompany(access, String(registro.empresa_Id))) {
     return res.status(200).json(response(null, 'Hospitalización no encontrada', true, 404));
   }
-  const ficha = await Ficha.findById(registro.ficha_Id).select('propietario_Id').lean();
-  if (access.esPropietario && String(ficha?.propietario_Id) !== access.userId) {
+  const ficha = await Ficha.findById(registro.ficha_Id).select('tutor_Id').lean();
+  if (access.esTutor && String(ficha?.tutor_Id) !== access.userId) {
     return res.status(200).json(response(null, 'Hospitalización no autorizada', true, 403));
   }
   return res.status(200).json(response(registro, 'Hospitalización encontrada'));
@@ -100,8 +98,8 @@ export async function actualizar(req: Request, res: Response) {
   if (!actual || !access || !isAllowedCompany(access, String(actual.empresa_Id))) {
     return res.status(200).json(response(null, 'Hospitalización no autorizada', true, 403));
   }
-  const ficha = await Ficha.findById(actual.ficha_Id).select('propietario_Id').lean();
-  if (access.esPropietario && String(ficha?.propietario_Id) !== access.userId) {
+  const ficha = await Ficha.findById(actual.ficha_Id).select('tutor_Id').lean();
+  if (access.esTutor && String(ficha?.tutor_Id) !== access.userId) {
     return res.status(200).json(response(null, 'Hospitalización no autorizada', true, 403));
   }
   const registro = await Hospitalizacion.findByIdAndUpdate(
@@ -138,13 +136,13 @@ export async function listarEvoluciones(req: Request, res: Response) {
     .lean();
   const access = await getVeterinaryAccess(req);
   const ficha = hospitalizacion
-    ? await Ficha.findById(hospitalizacion.ficha_Id).select('propietario_Id').lean()
+    ? await Ficha.findById(hospitalizacion.ficha_Id).select('tutor_Id').lean()
     : null;
   if (
     !hospitalizacion ||
     !access ||
     !isAllowedCompany(access, String(hospitalizacion.empresa_Id)) ||
-    (access.esPropietario && String(ficha?.propietario_Id) !== access.userId)
+    (access.esTutor && String(ficha?.tutor_Id) !== access.userId)
   ) {
     return res.status(200).json(response(null, 'Hospitalización no autorizada', true, 403));
   }
@@ -160,13 +158,13 @@ export async function crearEvolucion(req: Request, res: Response) {
     .lean();
   const access = await getVeterinaryAccess(req);
   const ficha = hospitalizacion
-    ? await Ficha.findById(hospitalizacion.ficha_Id).select('propietario_Id').lean()
+    ? await Ficha.findById(hospitalizacion.ficha_Id).select('tutor_Id').lean()
     : null;
   if (
     !hospitalizacion ||
     !access ||
     !isAllowedCompany(access, String(hospitalizacion.empresa_Id)) ||
-    (access.esPropietario && String(ficha?.propietario_Id) !== access.userId)
+    (access.esTutor && String(ficha?.tutor_Id) !== access.userId)
   ) {
     return res.status(200).json(response(null, 'Hospitalización no autorizada', true, 403));
   }

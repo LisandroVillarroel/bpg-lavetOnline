@@ -20,7 +20,7 @@ const saveBase64Image = async (base64String: string): Promise<string> => {
   const mimeType = matches?.[1] ?? 'image/png';
   const data = matches?.[2] ?? base64String;
   const extension = mimeType.split('/')[1] ?? 'png';
-  const filename = `propietario-${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+  const filename = `tutor-${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
   const filePath = path.join(uploadsDir, filename);
   const buffer = Buffer.from(data, 'base64');
   await fs.promises.writeFile(filePath, buffer);
@@ -42,54 +42,53 @@ const buildResponse = <T>(overrides?: Partial<ApiResponse<T>>): ApiResponse<T> =
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const sanitizePropietario = <T extends { toObject?: () => object; contrasena?: string } | null>(
-  propietario: T,
+const sanitizeTutor = <T extends { toObject?: () => object; contrasena?: string } | null>(
+  tutor: T,
 ) => {
-  if (!propietario) {
+  if (!tutor) {
     return null;
   }
 
-  const data =
-    typeof propietario.toObject === 'function' ? propietario.toObject() : { ...propietario };
+  const data = typeof tutor.toObject === 'function' ? tutor.toObject() : { ...tutor };
   delete (data as { contrasena?: string }).contrasena;
   return data;
 };
 
-const sanitizePropietarios = <T extends { toObject?: () => object; contrasena?: string }>(
-  propietarios: T[],
-) => propietarios.map((propietario) => sanitizePropietario(propietario));
+const sanitizeTutores = <T extends { toObject?: () => object; contrasena?: string }>(
+  tutores: T[],
+) => tutores.map((tutor) => sanitizeTutor(tutor));
 
-const getDuplicateUsuarioMessage = () => 'El Propietario ya existe';
+const getDuplicateUsuarioMessage = () => 'El Tutor ya existe';
 
-const PROPIETARIO_FILTER = { tipoUsuario: 'Propietario' as const };
+const TUTOR_FILTER = { tipoUsuario: 'Tutor' as const };
 
-export async function obtenerPropietarios(req: Request, res: Response) {
+export async function obtenerTutores(req: Request, res: Response) {
   try {
     const { empresaId } = req.params;
     const filtro: Record<string, string> = {
       estado: 'Activo',
-      tipoUsuario: PROPIETARIO_FILTER.tipoUsuario,
+      tipoUsuario: TUTOR_FILTER.tipoUsuario,
     };
 
     if (empresaId) {
       filtro['empresa.empresaId'] = empresaId;
     }
 
-    const propietarios = await UserModel.find(filtro);
+    const tutores = await UserModel.find(filtro);
     return res.status(200).json(
       buildResponse({
-        data: sanitizePropietarios(propietarios),
-        mensaje: 'Propietarios obtenidos correctamente',
+        data: sanitizeTutores(tutores),
+        mensaje: 'Tutores obtenidos correctamente',
       }),
     );
   } catch (error) {
     return res
       .status(200)
-      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al obtener propietarios' }));
+      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al obtener tutores' }));
   }
 }
 
-export async function obtenerPropietarioPorId(req: Request, res: Response) {
+export async function obtenerTutorPorId(req: Request, res: Response) {
   try {
     const { id } = req.params;
 
@@ -99,32 +98,32 @@ export async function obtenerPropietarioPorId(req: Request, res: Response) {
         .json(buildResponse({ error: true, codigo: 400, mensaje: 'ID requerido' }));
     }
 
-    const propietario = await UserModel.findOne({
+    const tutor = await UserModel.findOne({
       _id: id,
       estado: 'Activo',
-      tipoUsuario: PROPIETARIO_FILTER.tipoUsuario,
+      tipoUsuario: TUTOR_FILTER.tipoUsuario,
     });
 
-    if (!propietario) {
+    if (!tutor) {
       return res
         .status(200)
-        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Propietario no encontrado' }));
+        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Tutor no encontrado' }));
     }
 
     return res.status(200).json(
       buildResponse({
-        data: sanitizePropietario(propietario),
-        mensaje: 'Propietario encontrado',
+        data: sanitizeTutor(tutor),
+        mensaje: 'Tutor encontrado',
       }),
     );
   } catch (error) {
     return res
       .status(200)
-      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al buscar propietario' }));
+      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al buscar tutor' }));
   }
 }
 
-export async function obtenerPropietarioPorUsuario(req: Request, res: Response) {
+export async function obtenerTutorPorUsuario(req: Request, res: Response) {
   try {
     const { usuario } = req.params;
 
@@ -134,34 +133,34 @@ export async function obtenerPropietarioPorUsuario(req: Request, res: Response) 
         .json(buildResponse({ error: true, codigo: 400, mensaje: 'Usuario requerido' }));
     }
 
-    const propietario = await UserModel.findOne({
+    const tutor = await UserModel.findOne({
       usuario,
       estado: 'Activo',
-      tipoUsuario: PROPIETARIO_FILTER.tipoUsuario,
+      tipoUsuario: TUTOR_FILTER.tipoUsuario,
     });
 
-    if (!propietario) {
+    if (!tutor) {
       return res
         .status(200)
-        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Propietario no encontrado' }));
+        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Tutor no encontrado' }));
     }
 
     return res.status(200).json(
       buildResponse({
-        data: sanitizePropietario(propietario),
-        mensaje: 'Propietario encontrado',
+        data: sanitizeTutor(tutor),
+        mensaje: 'Tutor encontrado',
       }),
     );
   } catch (error) {
     return res
       .status(200)
-      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al buscar propietario' }));
+      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al buscar tutor' }));
   }
 }
 
-export async function agregarPropietario(req: Request, res: Response) {
+export async function agregarTutor(req: Request, res: Response) {
   try {
-    const body = { ...req.body, tipoUsuario: PROPIETARIO_FILTER.tipoUsuario };
+    const body = { ...req.body, tipoUsuario: TUTOR_FILTER.tipoUsuario };
     const usuarioNormalizado = typeof body.usuario === 'string' ? body.usuario.trim() : '';
 
     if (usuarioNormalizado) {
@@ -193,13 +192,13 @@ export async function agregarPropietario(req: Request, res: Response) {
       delete body.fotoBase64;
     }
 
-    const nuevoPropietario = new UserModel(body);
-    await nuevoPropietario.save();
+    const nuevoTutor = new UserModel(body);
+    await nuevoTutor.save();
 
     return res.status(201).json(
       buildResponse({
-        data: sanitizePropietario(nuevoPropietario),
-        mensaje: 'Propietario creado correctamente',
+        data: sanitizeTutor(nuevoTutor),
+        mensaje: 'Tutor creado correctamente',
         codigo: 201,
       }),
     );
@@ -216,11 +215,11 @@ export async function agregarPropietario(req: Request, res: Response) {
 
     return res
       .status(200)
-      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al crear propietario' }));
+      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al crear tutor' }));
   }
 }
 
-export async function modificarPropietario(req: Request, res: Response) {
+export async function modificarTutor(req: Request, res: Response) {
   try {
     const { id } = req.params;
 
@@ -230,7 +229,7 @@ export async function modificarPropietario(req: Request, res: Response) {
         .json(buildResponse({ error: true, codigo: 400, mensaje: 'ID requerido' }));
     }
 
-    const body = { ...req.body, tipoUsuario: PROPIETARIO_FILTER.tipoUsuario };
+    const body = { ...req.body, tipoUsuario: TUTOR_FILTER.tipoUsuario };
 
     if (body.contrasena) {
       body.contrasena = await hash(body.contrasena, 10);
@@ -243,34 +242,32 @@ export async function modificarPropietario(req: Request, res: Response) {
     }
 
     const usuarioModifica = req.user?._id || req.user?.id || 'sistema';
-    const propietarioActualizado = await UserModel.findOneAndUpdate(
-      { _id: id, tipoUsuario: PROPIETARIO_FILTER.tipoUsuario },
+    const tutorActualizado = await UserModel.findOneAndUpdate(
+      { _id: id, tipoUsuario: TUTOR_FILTER.tipoUsuario },
       { ...body, usuarioModifica },
       { new: true },
     );
 
-    if (!propietarioActualizado) {
+    if (!tutorActualizado) {
       return res
         .status(200)
-        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Propietario no encontrado' }));
+        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Tutor no encontrado' }));
     }
 
     return res.status(200).json(
       buildResponse({
-        data: sanitizePropietario(propietarioActualizado),
-        mensaje: 'Propietario actualizado correctamente',
+        data: sanitizeTutor(tutorActualizado),
+        mensaje: 'Tutor actualizado correctamente',
       }),
     );
   } catch (error) {
     return res
       .status(200)
-      .json(
-        buildResponse({ error: true, codigo: 500, mensaje: 'Error al actualizar propietario' }),
-      );
+      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al actualizar tutor' }));
   }
 }
 
-export async function eliminarPropietario(req: Request, res: Response) {
+export async function eliminarTutor(req: Request, res: Response) {
   try {
     const { id } = req.params;
 
@@ -281,27 +278,27 @@ export async function eliminarPropietario(req: Request, res: Response) {
     }
 
     const usuarioModifica = req.user?._id || req.user?.id || 'sistema';
-    const propietarioEliminado = await UserModel.findOneAndUpdate(
-      { _id: id, tipoUsuario: PROPIETARIO_FILTER.tipoUsuario },
+    const tutorEliminado = await UserModel.findOneAndUpdate(
+      { _id: id, tipoUsuario: TUTOR_FILTER.tipoUsuario },
       { estadoUsuario: 'Bloqueado', usuarioModifica },
       { new: true },
     );
 
-    if (!propietarioEliminado) {
+    if (!tutorEliminado) {
       return res
         .status(200)
-        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Propietario no encontrado' }));
+        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Tutor no encontrado' }));
     }
 
     return res.status(200).json(
       buildResponse({
-        data: sanitizePropietario(propietarioEliminado),
-        mensaje: 'Propietario eliminado correctamente',
+        data: sanitizeTutor(tutorEliminado),
+        mensaje: 'Tutor eliminado correctamente',
       }),
     );
   } catch (error) {
     return res
       .status(200)
-      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al eliminar propietario' }));
+      .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al eliminar tutor' }));
   }
 }

@@ -15,7 +15,7 @@ const router = Router();
 // Consulta - Obtener todos los menús
 router.get('/', obtenerMenus);
 
-// Consulta - Obtener menú por tipo (Laboratorio, Veterinaria, Propietario)
+// Consulta - Obtener menú por tipo (Laboratorio, Veterinaria, Tutor)
 router.get('/:tipo', obtenerMenuPorTipo);
 
 // Consulta - Obtener menú por ID

@@ -1,10 +1,18 @@
 import { Request, Response } from 'express';
+import { Types } from 'mongoose';
+import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
 import Categoria from '../categoria/categoria.model';
 import Examen from '../examen/examen.model';
 import Especie from '../especie/especie.model';
+import Medicamento from '../medicamento/medicamento.model';
+import Procedimiento from '../procedimiento/procedimiento.model';
 import Raza from '../raza/raza.model';
 import RolVeterinario from '../rol-veterinario/rol-veterinario.model';
+import TipoAtencion from '../tipo-atencion/tipo-atencion.model';
+import TipoCatalogoClinico from '../tipo-catalogo-clinico/tipo-catalogo-clinico.model';
+import TipoCobro from '../tipo-cobro/tipo-cobro.model';
 import TipoVeterinario from '../tipo-veterinario/tipo-veterinario.model';
+import Vacuna from '../vacunas/vacunas.model';
 import { UserModel } from '../user/user.model';
 import Empresa from './empresa.model';
 import { MenuItem } from '../../shared/modulo/menu-item.interface';
@@ -15,6 +23,37 @@ type ApiResponse<T> = {
   codigo: number;
   mensaje: string;
 };
+
+export type TablaClonableEmpresa =
+  | 'categorias'
+  | 'examenes'
+  | 'especies'
+  | 'razas'
+  | 'rolesVeterinario'
+  | 'tiposVeterinario'
+  | 'medicamentos'
+  | 'procedimientos'
+  | 'tiposAtencion'
+  | 'tiposCatalogoClinico'
+  | 'catalogosClinicos'
+  | 'tiposCobro'
+  | 'vacunas';
+
+const TABLAS_CLONABLES_VALIDAS = new Set<TablaClonableEmpresa>([
+  'categorias',
+  'examenes',
+  'especies',
+  'razas',
+  'rolesVeterinario',
+  'tiposVeterinario',
+  'medicamentos',
+  'procedimientos',
+  'tiposAtencion',
+  'tiposCatalogoClinico',
+  'catalogosClinicos',
+  'tiposCobro',
+  'vacunas',
+]);
 
 const buildResponse = <T>(overrides?: Partial<ApiResponse<T>>): ApiResponse<T> => ({
   error: false,
@@ -59,6 +98,10 @@ const getDuplicateEmpresaMessage = (keyPattern: Record<string, unknown> = {}): s
     return 'Existe un tipo o rol veterinario duplicado para la empresa origen';
   }
 
+  if (keyPattern['codigo']) {
+    return 'Existe un código de catálogo clínico duplicado para la empresa destino';
+  }
+
   if (keyPattern['idEmpresa'] || keyPattern['idEmpresa_1'] || keyPattern['sigla_1']) {
     return 'Existe un tipo o rol veterinario duplicado para la empresa destino';
   }
@@ -79,23 +122,98 @@ const getValidationEmpresaMessage = (error: unknown): string | null => {
 const getAuthenticatedUserId = (req: Request): string =>
   String(req.user?._id || req.user?.id || 'sistema');
 
+const consultarEstadoTablas = async (
+  empresaId: string,
+): Promise<Record<TablaClonableEmpresa, boolean>> => {
+  const objectId = new Types.ObjectId(empresaId);
+  const idEmpresaVariantes = [empresaId, objectId];
+
+  const [
+    categorias,
+    examenes,
+    especies,
+    razas,
+    rolesVeterinario,
+    tiposVeterinario,
+    medicamentos,
+    procedimientos,
+    tiposAtencion,
+    tiposCatalogoClinico,
+    catalogosClinicos,
+    tiposCobro,
+    vacunas,
+  ] = await Promise.all([
+    Categoria.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    Examen.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    Especie.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    Raza.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    RolVeterinario.collection.findOne(
+      { idEmpresa: { $in: idEmpresaVariantes }, estado: 'Activo' },
+      { projection: { _id: 1 } },
+    ),
+    TipoVeterinario.collection.findOne(
+      { idEmpresa: { $in: idEmpresaVariantes }, estado: 'Activo' },
+      { projection: { _id: 1 } },
+    ),
+    Medicamento.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    Procedimiento.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    TipoAtencion.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    TipoCatalogoClinico.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    CatalogoClinico.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    TipoCobro.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    Vacuna.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+  ]);
+
+  return {
+    categorias: Boolean(categorias),
+    examenes: Boolean(examenes),
+    especies: Boolean(especies),
+    razas: Boolean(razas),
+    rolesVeterinario: Boolean(rolesVeterinario),
+    tiposVeterinario: Boolean(tiposVeterinario),
+    medicamentos: Boolean(medicamentos),
+    procedimientos: Boolean(procedimientos),
+    tiposAtencion: Boolean(tiposAtencion),
+    tiposCatalogoClinico: Boolean(tiposCatalogoClinico),
+    catalogosClinicos: Boolean(catalogosClinicos),
+    tiposCobro: Boolean(tiposCobro),
+    vacunas: Boolean(vacunas),
+  };
+};
+
 const rollbackClonedData = async (params: {
   empresaId: string;
+  eliminarEmpresaEnRollback?: boolean;
   categoriaIds: string[];
   examenIds: string[];
   especieIds: string[];
   razaIds: string[];
   rolVeterinarioIds: string[];
   tipoVeterinarioIds: string[];
+  medicamentoIds: string[];
+  procedimientoIds: string[];
+  tipoAtencionIds: string[];
+  tipoCatalogoClinicoIds: string[];
+  catalogoClinicoIds: string[];
+  tipoCobroIds: string[];
+  vacunaIds: string[];
 }) => {
   const {
     empresaId,
+    eliminarEmpresaEnRollback = true,
     categoriaIds,
     examenIds,
     especieIds,
     razaIds,
     rolVeterinarioIds,
     tipoVeterinarioIds,
+    medicamentoIds,
+    procedimientoIds,
+    tipoAtencionIds,
+    tipoCatalogoClinicoIds,
+    catalogoClinicoIds,
+    tipoCobroIds,
+    vacunaIds,
   } = params;
 
   await Promise.all([
@@ -109,7 +227,24 @@ const rollbackClonedData = async (params: {
     tipoVeterinarioIds.length
       ? TipoVeterinario.deleteMany({ _id: { $in: tipoVeterinarioIds } })
       : Promise.resolve(),
-    Empresa.findByIdAndDelete(empresaId),
+    medicamentoIds.length
+      ? Medicamento.deleteMany({ _id: { $in: medicamentoIds } })
+      : Promise.resolve(),
+    procedimientoIds.length
+      ? Procedimiento.deleteMany({ _id: { $in: procedimientoIds } })
+      : Promise.resolve(),
+    tipoAtencionIds.length
+      ? TipoAtencion.deleteMany({ _id: { $in: tipoAtencionIds } })
+      : Promise.resolve(),
+    catalogoClinicoIds.length
+      ? CatalogoClinico.deleteMany({ _id: { $in: catalogoClinicoIds } })
+      : Promise.resolve(),
+    tipoCatalogoClinicoIds.length
+      ? TipoCatalogoClinico.deleteMany({ _id: { $in: tipoCatalogoClinicoIds } })
+      : Promise.resolve(),
+    tipoCobroIds.length ? TipoCobro.deleteMany({ _id: { $in: tipoCobroIds } }) : Promise.resolve(),
+    vacunaIds.length ? Vacuna.deleteMany({ _id: { $in: vacunaIds } }) : Promise.resolve(),
+    eliminarEmpresaEnRollback ? Empresa.findByIdAndDelete(empresaId) : Promise.resolve(),
   ]);
 };
 
@@ -117,9 +252,28 @@ const clonarDatosEmpresaOrigen = async (params: {
   empresaOrigenId: string;
   empresaDestinoId: string;
   usuarioId: string;
+  tablas?: TablaClonableEmpresa[];
+  eliminarEmpresaEnRollback?: boolean;
 }) => {
-  const { empresaOrigenId, empresaDestinoId, usuarioId } = params;
+  const {
+    empresaOrigenId,
+    empresaDestinoId,
+    usuarioId,
+    tablas,
+    eliminarEmpresaEnRollback = true,
+  } = params;
+  const tablasSet = new Set<TablaClonableEmpresa>(tablas ?? TABLAS_CLONABLES_VALIDAS);
+  if (!tablasSet.size || empresaOrigenId === empresaDestinoId) {
+    return;
+  }
+
   const ahora = new Date();
+  const origenObjectId = Types.ObjectId.isValid(empresaOrigenId)
+    ? new Types.ObjectId(empresaOrigenId)
+    : null;
+  const idEmpresaOrigenVariantes = origenObjectId
+    ? [empresaOrigenId, origenObjectId]
+    : [empresaOrigenId];
 
   const [
     categoriasOrigen,
@@ -128,13 +282,57 @@ const clonarDatosEmpresaOrigen = async (params: {
     razasOrigen,
     rolesVeterinarioOrigen,
     tiposVeterinarioOrigen,
+    medicamentosOrigen,
+    procedimientosOrigen,
+    tiposAtencionOrigen,
+    tiposCatalogoClinicoOrigen,
+    catalogosClinicosOrigen,
+    tiposCobroOrigen,
+    vacunasOrigen,
   ] = await Promise.all([
-    Categoria.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean(),
-    Examen.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean(),
-    Especie.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean(),
-    Raza.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean(),
-    RolVeterinario.find({ idEmpresa: empresaOrigenId, estado: 'Activo' }).lean(),
-    TipoVeterinario.find({ idEmpresa: empresaOrigenId, estado: 'Activo' }).lean(),
+    tablasSet.has('categorias') || tablasSet.has('examenes')
+      ? Categoria.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('examenes')
+      ? Examen.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('especies')
+      ? Especie.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('razas')
+      ? Raza.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('rolesVeterinario')
+      ? RolVeterinario.collection
+          .find({ idEmpresa: { $in: idEmpresaOrigenVariantes }, estado: 'Activo' })
+          .toArray()
+      : Promise.resolve([]),
+    tablasSet.has('tiposVeterinario')
+      ? TipoVeterinario.collection
+          .find({ idEmpresa: { $in: idEmpresaOrigenVariantes }, estado: 'Activo' })
+          .toArray()
+      : Promise.resolve([]),
+    tablasSet.has('medicamentos')
+      ? Medicamento.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('procedimientos')
+      ? Procedimiento.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('tiposAtencion')
+      ? TipoAtencion.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('tiposCatalogoClinico') || tablasSet.has('catalogosClinicos')
+      ? TipoCatalogoClinico.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('catalogosClinicos')
+      ? CatalogoClinico.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('tiposCobro')
+      ? TipoCobro.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
+    tablasSet.has('vacunas')
+      ? Vacuna.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+      : Promise.resolve([]),
   ]);
 
   const categoriaIds: string[] = [];
@@ -143,11 +341,76 @@ const clonarDatosEmpresaOrigen = async (params: {
   const razaIds: string[] = [];
   const rolVeterinarioIds: string[] = [];
   const tipoVeterinarioIds: string[] = [];
+  const medicamentoIds: string[] = [];
+  const procedimientoIds: string[] = [];
+  const tipoAtencionIds: string[] = [];
+  const tipoCatalogoClinicoIds: string[] = [];
+  const catalogoClinicoIds: string[] = [];
+  const tipoCobroIds: string[] = [];
+  const vacunaIds: string[] = [];
 
   try {
-    const categoriasCreadas = categoriasOrigen.length
-      ? await Categoria.insertMany(
-          categoriasOrigen.map(
+    const categoriaMap = new Map<string, string>();
+
+    if (tablasSet.has('categorias')) {
+      const categoriasCreadas = categoriasOrigen.length
+        ? await Categoria.insertMany(
+            categoriasOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...categoria
+              }) => ({
+                ...categoria,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      categoriaIds.push(...categoriasCreadas.map((categoria) => String(categoria._id)));
+      categoriasOrigen.forEach((categoria, index) => {
+        const destinoId = categoriasCreadas[index]?._id;
+        if (destinoId) {
+          categoriaMap.set(String(categoria._id), String(destinoId));
+        }
+      });
+    } else if (tablasSet.has('examenes') && categoriasOrigen.length) {
+      const categoriasDestino = await Categoria.find({
+        empresa_Id: empresaDestinoId,
+        estado: 'Activo',
+      }).lean();
+      const categoriasReferenciadas = new Set(
+        examenesOrigen.map((examen) => String(examen.categoria)),
+      );
+      const faltantesOrigen: Array<(typeof categoriasOrigen)[number]> = [];
+
+      for (const catOrigen of categoriasOrigen) {
+        const siglaNorm = catOrigen.sigla.trim().toLowerCase();
+        const nombreNorm = catOrigen.nombre.trim().toLowerCase();
+        const existente = categoriasDestino.find(
+          (catDestino) =>
+            catDestino.sigla.trim().toLowerCase() === siglaNorm ||
+            catDestino.nombre.trim().toLowerCase() === nombreNorm,
+        );
+
+        if (existente) {
+          categoriaMap.set(String(catOrigen._id), String(existente._id));
+        } else if (categoriasReferenciadas.has(String(catOrigen._id))) {
+          faltantesOrigen.push(catOrigen);
+        }
+      }
+
+      if (faltantesOrigen.length) {
+        const categoriasFaltantesCreadas = await Categoria.insertMany(
+          faltantesOrigen.map(
             ({
               _id,
               usuarioCrea_id,
@@ -164,64 +427,325 @@ const clonarDatosEmpresaOrigen = async (params: {
               fechaHora_Modifica: ahora,
             }),
           ),
+        );
+
+        categoriaIds.push(...categoriasFaltantesCreadas.map((cat) => String(cat._id)));
+        faltantesOrigen.forEach((catOrigen, index) => {
+          const destinoId = categoriasFaltantesCreadas[index]?._id;
+          if (destinoId) {
+            categoriaMap.set(String(catOrigen._id), String(destinoId));
+          }
+        });
+      }
+    }
+
+    if (tablasSet.has('examenes')) {
+      const examenesParaInsertar = examenesOrigen
+        .map(
+          ({
+            _id,
+            usuarioCrea_id,
+            usuarioModifica_id,
+            fechaHora_Crea,
+            fechaHora_Modifica,
+            ...examen
+          }) => {
+            const categoriaDestinoId = categoriaMap.get(String(examen.categoria));
+            if (!categoriaDestinoId) {
+              return null;
+            }
+
+            return {
+              ...examen,
+              categoria: categoriaDestinoId,
+              empresa_Id: empresaDestinoId,
+              usuarioCrea_id: usuarioId,
+              usuarioModifica_id: usuarioId,
+              fechaHora_Crea: ahora,
+              fechaHora_Modifica: ahora,
+            };
+          },
         )
-      : [];
+        .filter((examen): examen is NonNullable<typeof examen> => examen !== null);
 
-    categoriaIds.push(...categoriasCreadas.map((categoria) => String(categoria._id)));
+      const examenesCreados = examenesParaInsertar.length
+        ? await Examen.insertMany(examenesParaInsertar)
+        : [];
 
-    const categoriaMap = new Map(
-      categoriasOrigen.map((categoria, index) => [
-        String(categoria._id),
-        String(categoriasCreadas[index]?._id ?? ''),
-      ]),
-    );
+      examenIds.push(...examenesCreados.map((examen) => String(examen._id)));
+    }
 
-    const examenesCreados = examenesOrigen.length
-      ? await Examen.insertMany(
-          examenesOrigen
-            .map(
+    if (tablasSet.has('especies')) {
+      const especiesCreadas = especiesOrigen.length
+        ? await Especie.insertMany(
+            especiesOrigen.map(
               ({
                 _id,
                 usuarioCrea_id,
                 usuarioModifica_id,
                 fechaHora_Crea,
                 fechaHora_Modifica,
-                ...examen
-              }) => {
-                const categoriaDestinoId = categoriaMap.get(String(examen.categoria));
-                if (!categoriaDestinoId) {
-                  return null;
-                }
+                ...especie
+              }) => ({
+                ...especie,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
 
-                return {
-                  ...examen,
-                  categoria: categoriaDestinoId,
-                  empresa_Id: empresaDestinoId,
-                  usuarioCrea_id: usuarioId,
-                  usuarioModifica_id: usuarioId,
-                  fechaHora_Crea: ahora,
-                  fechaHora_Modifica: ahora,
-                };
-              },
-            )
-            .filter((examen): examen is NonNullable<typeof examen> => examen !== null),
-        )
-      : [];
+      especieIds.push(...especiesCreadas.map((especie) => String(especie._id)));
+    }
 
-    examenIds.push(...examenesCreados.map((examen) => String(examen._id)));
+    if (tablasSet.has('razas')) {
+      const razasCreadas = razasOrigen.length
+        ? await Raza.insertMany(
+            razasOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...raza
+              }) => ({
+                ...raza,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
 
-    const especiesCreadas = especiesOrigen.length
-      ? await Especie.insertMany(
-          especiesOrigen.map(
+      razaIds.push(...razasCreadas.map((raza) => String(raza._id)));
+    }
+
+    if (tablasSet.has('rolesVeterinario')) {
+      const rolesVeterinarioCreados = rolesVeterinarioOrigen.length
+        ? await RolVeterinario.insertMany(
+            rolesVeterinarioOrigen.map(
+              ({
+                _id,
+                usuarioCrea,
+                usuarioModifica,
+                fechaHora_crea,
+                fechaHora_modifica,
+                ...rolVeterinario
+              }) => ({
+                ...rolVeterinario,
+                idEmpresa: empresaDestinoId,
+                usuarioCrea: usuarioId,
+                usuarioModifica: usuarioId,
+                fechaHora_crea: ahora,
+                fechaHora_modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      rolVeterinarioIds.push(
+        ...rolesVeterinarioCreados.map((rolVeterinario) => String(rolVeterinario._id)),
+      );
+    }
+
+    if (tablasSet.has('tiposVeterinario')) {
+      const tiposVeterinarioCreados = tiposVeterinarioOrigen.length
+        ? await TipoVeterinario.insertMany(
+            tiposVeterinarioOrigen.map(
+              ({
+                _id,
+                usuarioCreo,
+                usuarioCrea,
+                usuarioModifica,
+                fechaHora_crea,
+                fechaHora_modifica,
+                ...tipoVeterinario
+              }) => ({
+                ...tipoVeterinario,
+                idEmpresa: empresaDestinoId,
+                usuarioCrea: usuarioId,
+                usuarioModifica: usuarioId,
+                fechaHora_crea: ahora,
+                fechaHora_modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      tipoVeterinarioIds.push(
+        ...tiposVeterinarioCreados.map((tipoVeterinario) => String(tipoVeterinario._id)),
+      );
+    }
+
+    if (tablasSet.has('medicamentos')) {
+      const medicamentosCreados = medicamentosOrigen.length
+        ? await Medicamento.insertMany(
+            medicamentosOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...medicamento
+              }) => ({
+                ...medicamento,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      medicamentoIds.push(...medicamentosCreados.map((medicamento) => String(medicamento._id)));
+    }
+
+    if (tablasSet.has('procedimientos')) {
+      const procedimientosCreados = procedimientosOrigen.length
+        ? await Procedimiento.insertMany(
+            procedimientosOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...procedimiento
+              }) => ({
+                ...procedimiento,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      procedimientoIds.push(
+        ...procedimientosCreados.map((procedimiento) => String(procedimiento._id)),
+      );
+    }
+
+    if (tablasSet.has('tiposAtencion')) {
+      const tiposAtencionCreados = tiposAtencionOrigen.length
+        ? await TipoAtencion.insertMany(
+            tiposAtencionOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...tipoAtencion
+              }) => ({
+                ...tipoAtencion,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      tipoAtencionIds.push(...tiposAtencionCreados.map((tipoAtencion) => String(tipoAtencion._id)));
+    }
+
+    const tipoCatalogoClinicoMap = new Map<string, string>();
+
+    if (tablasSet.has('tiposCatalogoClinico')) {
+      const tiposCatalogoClinicoCreados = tiposCatalogoClinicoOrigen.length
+        ? await TipoCatalogoClinico.insertMany(
+            tiposCatalogoClinicoOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...tipoCatalogoClinico
+              }) => ({
+                ...tipoCatalogoClinico,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      tipoCatalogoClinicoIds.push(
+        ...tiposCatalogoClinicoCreados.map((tipoCatalogoClinico) =>
+          String(tipoCatalogoClinico._id),
+        ),
+      );
+
+      tiposCatalogoClinicoOrigen.forEach((tipoCatalogoClinico, index) => {
+        const destinoId = tiposCatalogoClinicoCreados[index]?._id;
+        if (destinoId) {
+          tipoCatalogoClinicoMap.set(String(tipoCatalogoClinico._id), String(destinoId));
+        }
+      });
+    } else if (tablasSet.has('catalogosClinicos') && tiposCatalogoClinicoOrigen.length) {
+      const tiposDestino = await TipoCatalogoClinico.find({
+        empresa_Id: empresaDestinoId,
+      }).lean();
+      const tiposReferenciados = new Set(
+        catalogosClinicosOrigen.map((item) => String(item.tipoCatalogoClinico_Id)),
+      );
+      const faltantesOrigen: Array<(typeof tiposCatalogoClinicoOrigen)[number]> = [];
+
+      for (const tipoOrigen of tiposCatalogoClinicoOrigen) {
+        const codigoNorm = tipoOrigen.codigo.trim().toUpperCase();
+        const nombreNorm = tipoOrigen.nombre.trim().toLowerCase();
+        const existente = tiposDestino.find(
+          (tipoDestino) =>
+            tipoDestino.codigo.trim().toUpperCase() === codigoNorm ||
+            (tipoDestino.estado === 'Activo' &&
+              tipoDestino.nombre.trim().toLowerCase() === nombreNorm),
+        );
+
+        if (existente) {
+          if (existente.estado !== 'Activo' && tiposReferenciados.has(String(tipoOrigen._id))) {
+            await TipoCatalogoClinico.findByIdAndUpdate(existente._id, {
+              estado: 'Activo',
+              usuarioModifica_id: usuarioId,
+              fechaHora_Modifica: ahora,
+            });
+          }
+          tipoCatalogoClinicoMap.set(String(tipoOrigen._id), String(existente._id));
+        } else if (tiposReferenciados.has(String(tipoOrigen._id))) {
+          faltantesOrigen.push(tipoOrigen);
+        }
+      }
+
+      if (faltantesOrigen.length) {
+        const tiposFaltantesCreados = await TipoCatalogoClinico.insertMany(
+          faltantesOrigen.map(
             ({
               _id,
               usuarioCrea_id,
               usuarioModifica_id,
               fechaHora_Crea,
               fechaHora_Modifica,
-              ...especie
+              ...tipoCatalogoClinico
             }) => ({
-              ...especie,
+              ...tipoCatalogoClinico,
               empresa_Id: empresaDestinoId,
               usuarioCrea_id: usuarioId,
               usuarioModifica_id: usuarioId,
@@ -229,99 +753,136 @@ const clonarDatosEmpresaOrigen = async (params: {
               fechaHora_Modifica: ahora,
             }),
           ),
-        )
-      : [];
+        );
 
-    especieIds.push(...especiesCreadas.map((especie) => String(especie._id)));
+        tipoCatalogoClinicoIds.push(...tiposFaltantesCreadasIdStrings(tiposFaltantesCreados));
+        faltantesOrigen.forEach((tipoOrigen, index) => {
+          const destinoId = tiposFaltantesCreados[index]?._id;
+          if (destinoId) {
+            tipoCatalogoClinicoMap.set(String(tipoOrigen._id), String(destinoId));
+          }
+        });
+      }
+    }
 
-    const razasCreadas = razasOrigen.length
-      ? await Raza.insertMany(
-          razasOrigen.map(
-            ({
-              _id,
-              usuarioCrea_id,
-              usuarioModifica_id,
-              fechaHora_Crea,
-              fechaHora_Modifica,
-              ...raza
-            }) => ({
-              ...raza,
+    if (tablasSet.has('catalogosClinicos')) {
+      const catalogosClinicosParaInsertar = catalogosClinicosOrigen
+        .map(
+          ({
+            _id,
+            usuarioCrea_id,
+            usuarioModifica_id,
+            fechaHora_Crea,
+            fechaHora_Modifica,
+            ...catalogoClinico
+          }) => {
+            const tipoCatalogoClinicoDestinoId = tipoCatalogoClinicoMap.get(
+              String(catalogoClinico.tipoCatalogoClinico_Id),
+            );
+            if (!tipoCatalogoClinicoDestinoId) {
+              return null;
+            }
+
+            return {
+              ...catalogoClinico,
+              tipoCatalogoClinico_Id: tipoCatalogoClinicoDestinoId,
               empresa_Id: empresaDestinoId,
               usuarioCrea_id: usuarioId,
               usuarioModifica_id: usuarioId,
               fechaHora_Crea: ahora,
               fechaHora_Modifica: ahora,
-            }),
-          ),
+            };
+          },
         )
-      : [];
+        .filter(
+          (catalogoClinico): catalogoClinico is NonNullable<typeof catalogoClinico> =>
+            catalogoClinico !== null,
+        );
 
-    razaIds.push(...razasCreadas.map((raza) => String(raza._id)));
+      const catalogosClinicosCreados = catalogosClinicosParaInsertar.length
+        ? await CatalogoClinico.insertMany(catalogosClinicosParaInsertar)
+        : [];
 
-    const rolesVeterinarioCreados = rolesVeterinarioOrigen.length
-      ? await RolVeterinario.insertMany(
-          rolesVeterinarioOrigen.map(
-            ({
-              _id,
-              usuarioCrea,
-              usuarioModifica,
-              fechaHora_crea,
-              fechaHora_modifica,
-              ...rolVeterinario
-            }) => ({
-              ...rolVeterinario,
-              idEmpresa: empresaDestinoId,
-              usuarioCrea: usuarioId,
-              usuarioModifica: usuarioId,
-              fechaHora_crea: ahora,
-              fechaHora_modifica: ahora,
-            }),
-          ),
-        )
-      : [];
+      catalogoClinicoIds.push(
+        ...catalogosClinicosCreados.map((catalogoClinico) => String(catalogoClinico._id)),
+      );
+    }
 
-    rolVeterinarioIds.push(
-      ...rolesVeterinarioCreados.map((rolVeterinario) => String(rolVeterinario._id)),
-    );
+    if (tablasSet.has('tiposCobro')) {
+      const tiposCobroCreados = tiposCobroOrigen.length
+        ? await TipoCobro.insertMany(
+            tiposCobroOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...tipoCobro
+              }) => ({
+                ...tipoCobro,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
 
-    const tiposVeterinarioCreados = tiposVeterinarioOrigen.length
-      ? await TipoVeterinario.insertMany(
-          tiposVeterinarioOrigen.map(
-            ({
-              _id,
-              usuarioCrea,
-              usuarioModifica,
-              fechaHora_crea,
-              fechaHora_modifica,
-              ...tipoVeterinario
-            }) => ({
-              ...tipoVeterinario,
-              idEmpresa: empresaDestinoId,
-              usuarioCrea: usuarioId,
-              usuarioModifica: usuarioId,
-              fechaHora_crea: ahora,
-              fechaHora_modifica: ahora,
-            }),
-          ),
-        )
-      : [];
+      tipoCobroIds.push(...tiposCobroCreados.map((tipoCobro) => String(tipoCobro._id)));
+    }
 
-    tipoVeterinarioIds.push(
-      ...tiposVeterinarioCreados.map((tipoVeterinario) => String(tipoVeterinario._id)),
-    );
+    if (tablasSet.has('vacunas')) {
+      const vacunasCreadas = vacunasOrigen.length
+        ? await Vacuna.insertMany(
+            vacunasOrigen.map(
+              ({
+                _id,
+                usuarioCrea_id,
+                usuarioModifica_id,
+                fechaHora_Crea,
+                fechaHora_Modifica,
+                ...vacuna
+              }: any) => ({
+                ...vacuna,
+                empresa_Id: empresaDestinoId,
+                usuarioCrea_id: usuarioId,
+                usuarioModifica_id: usuarioId,
+                fechaHora_Crea: ahora,
+                fechaHora_Modifica: ahora,
+              }),
+            ),
+          )
+        : [];
+
+      vacunaIds.push(...vacunasCreadas.map((vacuna) => String(vacuna._id)));
+    }
   } catch (error) {
     await rollbackClonedData({
       empresaId: empresaDestinoId,
+      eliminarEmpresaEnRollback,
       categoriaIds,
       examenIds,
       especieIds,
       razaIds,
       rolVeterinarioIds,
       tipoVeterinarioIds,
+      medicamentoIds,
+      procedimientoIds,
+      tipoAtencionIds,
+      tipoCatalogoClinicoIds,
+      catalogoClinicoIds,
+      tipoCobroIds,
+      vacunaIds,
     });
     throw error;
   }
 };
+
+const tiposFaltantesCreadasIdStrings = (items: Array<{ _id: unknown }>): string[] =>
+  items.map((item) => String(item._id));
 
 const eliminarDatosAsociadosEmpresa = async (empresaId: string) => {
   await Promise.all([
@@ -331,6 +892,13 @@ const eliminarDatosAsociadosEmpresa = async (empresaId: string) => {
     Raza.deleteMany({ empresa_Id: empresaId }),
     TipoVeterinario.deleteMany({ idEmpresa: empresaId }),
     RolVeterinario.deleteMany({ idEmpresa: empresaId }),
+    Medicamento.deleteMany({ empresa_Id: empresaId }),
+    Procedimiento.deleteMany({ empresa_Id: empresaId }),
+    TipoAtencion.deleteMany({ empresa_Id: empresaId }),
+    CatalogoClinico.deleteMany({ empresa_Id: empresaId }),
+    TipoCatalogoClinico.deleteMany({ empresa_Id: empresaId }),
+    TipoCobro.deleteMany({ empresa_Id: empresaId }),
+    Vacuna.deleteMany({ empresa_Id: empresaId }),
     UserModel.deleteMany({ 'empresa.empresaId': empresaId }),
   ]);
 };
@@ -452,6 +1020,34 @@ export async function agregarEmpresa(req: Request, res: Response) {
   }
 }
 
+// Consultar estado de datos en tablas clonables para una empresa
+export async function obtenerEstadoTablasEmpresa(req: Request, res: Response) {
+  try {
+    const { id } = req.params;
+    if (!id || !Types.ObjectId.isValid(id)) {
+      return res
+        .status(200)
+        .json(buildResponse({ error: true, codigo: 400, mensaje: 'ID de empresa no válido' }));
+    }
+
+    const estadoTablas = await consultarEstadoTablas(id);
+    return res.status(200).json(
+      buildResponse({
+        data: estadoTablas,
+        mensaje: 'Estado de tablas obtenido correctamente',
+      }),
+    );
+  } catch {
+    return res.status(200).json(
+      buildResponse({
+        error: true,
+        codigo: 500,
+        mensaje: 'Error al consultar el estado de las tablas de la empresa',
+      }),
+    );
+  }
+}
+
 // Modificar empresa
 export async function modificarEmpresa(req: Request, res: Response) {
   try {
@@ -462,9 +1058,17 @@ export async function modificarEmpresa(req: Request, res: Response) {
         .json(buildResponse({ error: true, codigo: 400, mensaje: 'ID requerido' }));
     }
     const now = new Date();
-    const usuarioModifica = req.user?._id || req.user?.id || 'sistema';
+    const usuarioModifica = getAuthenticatedUserId(req);
+    const {
+      copiarDatosOrigen: _copiarDatosOrigen,
+      tablasACopiar,
+      ...empresaPayload
+    } = req.body as {
+      copiarDatosOrigen?: boolean;
+      tablasACopiar?: unknown[];
+    };
     const updateData = {
-      ...req.body,
+      ...empresaPayload,
       usuarioModifica,
       fechaHora_modifica: now,
     };
@@ -474,12 +1078,83 @@ export async function modificarEmpresa(req: Request, res: Response) {
         .status(200)
         .json(buildResponse({ error: true, codigo: 404, mensaje: 'Empresa no encontrada' }));
     }
+
+    if (Array.isArray(tablasACopiar) && tablasACopiar.length > 0) {
+      const tablasValidas = tablasACopiar.filter(
+        (tabla): tabla is TablaClonableEmpresa =>
+          typeof tabla === 'string' && TABLAS_CLONABLES_VALIDAS.has(tabla as TablaClonableEmpresa),
+      );
+
+      if (tablasValidas.length > 0) {
+        const usuarioLogueado = Types.ObjectId.isValid(usuarioModifica)
+          ? await UserModel.findById(usuarioModifica).lean()
+          : null;
+        const empresaOrigenId = usuarioLogueado?.empresa?.empresaId?.trim();
+
+        if (!empresaOrigenId) {
+          return res.status(200).json(
+            buildResponse({
+              error: true,
+              codigo: 400,
+              mensaje: 'No se pudo determinar la empresa origen del usuario logueado',
+            }),
+          );
+        }
+
+        if (empresaOrigenId !== String(id)) {
+          const estadoActual = await consultarEstadoTablas(String(id));
+          const tablasPendientes = tablasValidas.filter((tabla) => !estadoActual[tabla]);
+
+          if (tablasPendientes.length > 0) {
+            await clonarDatosEmpresaOrigen({
+              empresaOrigenId,
+              empresaDestinoId: String(id),
+              usuarioId: usuarioModifica,
+              tablas: tablasPendientes,
+              eliminarEmpresaEnRollback: false,
+            });
+          }
+        }
+      }
+    }
+
     return res
       .status(200)
       .json(
         buildResponse({ data: empresaActualizada, mensaje: 'Empresa actualizada correctamente' }),
       );
   } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 11000 &&
+      'keyPattern' in error
+    ) {
+      const duplicatedError = error as {
+        keyPattern?: Record<string, unknown>;
+      };
+
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 409,
+          mensaje: getDuplicateEmpresaMessage(duplicatedError.keyPattern ?? {}),
+        }),
+      );
+    }
+
+    const validationMessage = getValidationEmpresaMessage(error);
+    if (validationMessage) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: validationMessage,
+        }),
+      );
+    }
+
     return res
       .status(200)
       .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al actualizar empresa' }));

@@ -60,7 +60,7 @@ const sanitizeClientes = <T extends { toObject?: () => object; contrasena?: stri
 
 const getDuplicateUsuarioMessage = () => 'El Cliente ya existe';
 
-const CLIENTE_FILTER = { tipoUsuario: 'Propietario' as const };
+const CLIENTE_FILTER = { tipoUsuario: 'Tutor' as const };
 
 export async function obtenerClientes(req: Request, res: Response) {
   try {

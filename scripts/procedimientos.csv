@@ -1,0 +1,26 @@
+nombre,descripcion,precio
+Radiografía Digital (1 Proyección),Toma radiográfica simple de una región anatómica,25000
+Radiografía Estudio (2 Proyecciones),Estudio radiográfico comparativo o contrastado en dos vistas,40000
+Ecografía Abdominal Completa,Exploración ultrasonográfica completa de cavidad abdominal,35000
+Ecografía Gestacional,Evaluación ultrasonográfica de viabilidad y conteo fetal,28000
+Electrocardiograma (ECG),Trazado y evaluación de la actividad eléctrica cardíaca,25000
+Esterilización Canina Hembra (Osh),Procedimiento quirúrgico de ovariohisterectomía en canino,75000
+Castración Canina Macho,Orquiectomía canina,55000
+Esterilización Felina Hembra,Ovariohisterectomía en felina,50000
+Castración Felina Macho,Orquiectomía felina,38000
+Sutura de Herida Menor,Aseo quirúrgico, desbridamiento y cierre de herida simple bajo anestesia local/sedación,30000
+Sutura de Herida Compleja,Reconstrucción y sutura de planos musculares y dérmicos extensos,60000
+Drenaje de Absceso,Incisión quirúrgica, lavado antiséptico y colocación de drenaje Penrose,28000
+Destartraje Ultrasónico y Pulido,Limpieza dental profunda por ultrasonido y profilaxis con anestesia,45000
+Extracción Dental Simple,Exodoncia de pieza dental unirradicular o decidua,15000
+Extracción Dental Quirúrgica,Exodoncia compleja multirradicular con colgajo mucoperióstico,35000
+Sondaje Uretral y Destape Urinario,Alivio de obstrucción urinaria felina o canina y lavado vesical,35000
+Cateterización Venosa y Fluidoterapia,Instalación de vía endovenosa periférica e inicio de perfusión,18000
+Lavado Ótico Profundo,Limpieza y aspiración del canal auditivo bajo sedación,22000
+Toma de Muestra Sanguínea / Punción,Extracción venosa de muestra estéril para exámenes de laboratorio,5000
+Raspado Cutáneo / Tricografía,Toma de muestra cutánea para examen dermatológico y parásitos,12000
+Corte de Uñas y Manejo Sanitario,Corte de uñas higiénico y vaciado manual de sacos anales,8000
+Enema Evacuante,Procedimiento rectal para resolución de constipación o fecaloma,25000
+Sedación para Procedimiento Menor,Administración y monitorización anestésica de sedación de corta duración,20000
+Punción y Aspiración con Aguja Fina (PAAF),Toma de muestra citológica de nódulo o masa tumoral,18000
+Curación Quirúrgica / Herida Infectada,Limpieza antiséptica, debridamiento y vendaje de heridas complejas,18000

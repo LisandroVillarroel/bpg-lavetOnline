@@ -10,7 +10,7 @@ const VacunaSchema = new Schema(
     fechaAplicacion: { type: Date },
     mesesSiguiente: { type: Number },
     proximaFechaDosis: { type: Date },
-    notificoPropietario: { type: Boolean, default: false },
+    notificoTutor: { type: Boolean, default: false },
   },
   { _id: false },
 );
@@ -98,7 +98,7 @@ const SnapshotClinicoSchema = new Schema(
       especie: { type: String },
       raza: { type: String },
     },
-    propietario: {
+    tutor: {
       id: { type: Schema.Types.ObjectId },
       nombre: { type: String },
       rut: { type: String },

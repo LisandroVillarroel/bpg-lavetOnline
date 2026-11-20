@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { MenuModel, IMenu, IMenuItem } from './menu.model';
 
-const TIPOS_MENU_VALIDOS = ['Laboratorio', 'Veterinaria', 'Propietario', 'Administración'];
+const TIPOS_MENU_VALIDOS = ['Laboratorio', 'Veterinaria', 'Tutor', 'Administración'];
 
 const normalizeMenuType = (value?: string | null): string =>
   (value ?? '')
@@ -63,7 +63,7 @@ export async function obtenerMenus(req: Request, res: Response) {
 }
 
 /**
- * Obtener menú por tipo (Laboratorio, Veterinaria, Propietario, Administracion)
+ * Obtener menú por tipo (Laboratorio, Veterinaria, Tutor, Administracion)
  * GET /api/menu/:tipo
  */
 export async function obtenerMenuPorTipo(req: Request, res: Response) {
@@ -86,7 +86,7 @@ export async function obtenerMenuPorTipo(req: Request, res: Response) {
         buildResponse({
           error: true,
           codigo: 400,
-          mensaje: 'Tipo debe ser: Laboratorio, Veterinaria, Propietario o Administración',
+          mensaje: 'Tipo debe ser: Laboratorio, Veterinaria, Tutor o Administración',
         }),
       );
     }
@@ -198,7 +198,7 @@ export async function crearMenu(req: Request, res: Response) {
         buildResponse({
           error: true,
           codigo: 400,
-          mensaje: 'nombreMenu debe ser: Laboratorio, Veterinaria, Propietario o Administración',
+          mensaje: 'nombreMenu debe ser: Laboratorio, Veterinaria, Tutor o Administración',
         }),
       );
     }

@@ -14,7 +14,7 @@ const buildResponse = <T>(
 
 const fichaPopulate = [
   {
-    path: 'propietario_Id',
+    path: 'tutor_Id',
     select: 'nombres apellidoPaterno apellidoMaterno rutUsuario telefono email',
   },
   { path: 'especie_Id', select: 'nombre' },
@@ -54,18 +54,18 @@ export async function obtenerFichasPorEmpresa(req: Request, res: Response) {
   }
 }
 
-export async function obtenerFichasPorPropietario(req: Request, res: Response) {
+export async function obtenerFichasPorTutor(req: Request, res: Response) {
   try {
-    const { propietarioId } = req.params;
+    const { tutorId } = req.params;
     const access = await getVeterinaryAccess(req);
-    if (!access || (access.esPropietario && access.userId !== propietarioId)) {
+    if (!access || (access.esTutor && access.userId !== tutorId)) {
       return res
         .status(200)
-        .json(buildResponse({ error: true, codigo: 403, mensaje: 'Propietario no autorizado' }));
+        .json(buildResponse({ error: true, codigo: 403, mensaje: 'Tutor no autorizado' }));
     }
     const filtro = {
       estado: 'Activo',
-      propietario_Id: propietarioId,
+      tutor_Id: tutorId,
     };
     if (access.empresaId) {
       Object.assign(filtro, { empresa_Id: access.empresaId });
@@ -84,7 +84,7 @@ export async function obtenerFichasPorPropietario(req: Request, res: Response) {
       buildResponse({
         error: true,
         codigo: 500,
-        mensaje: 'Error al obtener fichas del propietario',
+        mensaje: 'Error al obtener fichas del tutor',
       }),
     );
   }
@@ -93,14 +93,12 @@ export async function obtenerFichasPorPropietario(req: Request, res: Response) {
 export async function obtenerFichaPorId(req: Request, res: Response) {
   try {
     const access = await getVeterinaryAccess(req);
-    const fichaBase = await Ficha.findById(req.params.id)
-      .select('empresa_Id propietario_Id')
-      .lean();
+    const fichaBase = await Ficha.findById(req.params.id).select('empresa_Id tutor_Id').lean();
     if (
       !access ||
       !fichaBase ||
       (access.empresaId && !isAllowedCompany(access, String(fichaBase.empresa_Id))) ||
-      (access.esPropietario && String(fichaBase.propietario_Id) !== access.userId)
+      (access.esTutor && String(fichaBase.tutor_Id) !== access.userId)
     ) {
       return res
         .status(200)
@@ -144,16 +142,16 @@ export async function crearFicha(req: Request, res: Response) {
         .status(200)
         .json(buildResponse({ error: true, codigo: 403, mensaje: 'Empresa no autorizada' }));
     }
-    const propietarioId = access.esPropietario ? access.userId : req.body?.propietario_Id;
-    if (!propietarioId) {
+    const tutorId = access.esTutor ? access.userId : req.body?.tutor_Id;
+    if (!tutorId) {
       return res
         .status(200)
-        .json(buildResponse({ error: true, codigo: 400, mensaje: 'Propietario es requerido' }));
+        .json(buildResponse({ error: true, codigo: 400, mensaje: 'Tutor es requerido' }));
     }
     const ficha = new Ficha({
       ...req.body,
       empresa_Id: empresaId,
-      propietario_Id: propietarioId,
+      tutor_Id: tutorId,
       estado: 'Activo',
       fechaHora_Crea: new Date(),
     });
@@ -182,14 +180,12 @@ export async function modificarFicha(req: Request, res: Response) {
   try {
     const access = await getVeterinaryAccess(req);
     const usuarioModifica_id = req.user?._id || req.user?.id;
-    const fichaBase = await Ficha.findById(req.params.id)
-      .select('empresa_Id propietario_Id')
-      .lean();
+    const fichaBase = await Ficha.findById(req.params.id).select('empresa_Id tutor_Id').lean();
     if (
       !access ||
       !fichaBase ||
       !isAllowedCompany(access, String(fichaBase.empresa_Id)) ||
-      (access.esPropietario && String(fichaBase.propietario_Id) !== access.userId)
+      (access.esTutor && String(fichaBase.tutor_Id) !== access.userId)
     ) {
       return res
         .status(200)
@@ -199,12 +195,12 @@ export async function modificarFicha(req: Request, res: Response) {
       {
         _id: req.params.id,
         empresa_Id: fichaBase.empresa_Id,
-        ...(access.esPropietario ? { propietario_Id: access.userId } : {}),
+        ...(access.esTutor ? { tutor_Id: access.userId } : {}),
       },
       {
         ...req.body,
         empresa_Id: fichaBase.empresa_Id,
-        ...(access.esPropietario ? { propietario_Id: access.userId } : {}),
+        ...(access.esTutor ? { tutor_Id: access.userId } : {}),
         usuarioModifica_id,
         fechaHora_Modifica: new Date(),
       },
@@ -242,14 +238,12 @@ export async function eliminarFicha(req: Request, res: Response) {
   try {
     const access = await getVeterinaryAccess(req);
     const usuarioModifica_id = req.user?._id || req.user?.id;
-    const fichaBase = await Ficha.findById(req.params.id)
-      .select('empresa_Id propietario_Id')
-      .lean();
+    const fichaBase = await Ficha.findById(req.params.id).select('empresa_Id tutor_Id').lean();
     if (
       !access ||
       !fichaBase ||
       !isAllowedCompany(access, String(fichaBase.empresa_Id)) ||
-      (access.esPropietario && String(fichaBase.propietario_Id) !== access.userId)
+      (access.esTutor && String(fichaBase.tutor_Id) !== access.userId)
     ) {
       return res
         .status(200)
@@ -259,7 +253,7 @@ export async function eliminarFicha(req: Request, res: Response) {
       {
         _id: req.params.id,
         empresa_Id: fichaBase.empresa_Id,
-        ...(access.esPropietario ? { propietario_Id: access.userId } : {}),
+        ...(access.esTutor ? { tutor_Id: access.userId } : {}),
       },
       {
         estado: 'Borrado',

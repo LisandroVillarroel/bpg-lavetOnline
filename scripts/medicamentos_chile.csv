@@ -1,0 +1,58 @@
+nombre,descripcion,precio
+Amoxicilina 500mg,Antibiótico beta-lactámico. Dosis: 10-20 mg/kg cada 8 horas,15000
+Amoxicilina + Ácido Clavulánico,Amoxicilina con inhibidor de betalactamasa. Dosis: 12.5-25 mg/kg cada 8-12 horas,28000
+Cefalexina 500mg,Cefalosporina de primera generación. Dosis: 15-25 mg/kg cada 6-8 horas,22000
+Ceftriaxona 1g,Cefalosporina de tercera generación. Dosis: 20-80 mg/kg cada 24 horas,35000
+Ciprofloxacino 500mg,Fluoroquinolona. Dosis: 10 mg/kg cada 12 horas,32000
+Doxiciclina 100mg,Tetraciclina. Dosis: 10 mg/kg cada 24 horas,18000
+Enrofloxacino 100mg,Fluoroquinolona veterinaria. Dosis: 5-20 mg/kg cada 24 horas,26000
+Trimetoprim-Sulfadiazina,Combinación antibacteriana. Dosis: 30 mg/kg cada 12 horas,21000
+Azitromicina 250mg,Macrólido. Dosis: 10 mg/kg cada 24 horas,24000
+Ibuprofeno 200mg,AINE. Dosis: 5-10 mg/kg cada 8 horas (máx 3-5 días),8000
+Meloxicam 15mg,AINE veterinario. Dosis: 0.2 mg/kg cada 24 horas,32000
+Carprofeno 100mg,AINE para mascotas. Dosis: 4.4 mg/kg cada 12 horas,38000
+Dipirona 500mg,Analgésico. Dosis: 25 mg/kg cada 6-8 horas,9000
+Paracetamol 500mg,Analgésico. Dosis: 10-15 mg/kg cada 8 horas (solo perros),7000
+Dexametasona 2mg,Corticoide. Dosis: 0.5-1 mg/kg cada 12 horas,12000
+Prednisolona 5mg,Corticoide. Dosis: 1-2 mg/kg cada 12-24 horas,14000
+Albendazol 200mg,Antihelmíntico. Dosis: 25 mg/kg cada 24 horas x 3 días,11000
+Mebendazol 100mg,Antihelmíntico. Dosis: 20 mg/kg cada 24 horas x 3 días,10000
+Praziquantel 500mg,Antiparasitario intestinal. Dosis: 10-20 mg/kg en dosis única,16000
+Ivermectina 1%,Antiparasitario de amplio espectro. Dosis: 0.2 mg/kg cada 7 días,28000
+Fipronil spray,Antiparasitario tópico. Pulverizar toda la superficie corporal,22000
+Permetrina loción,Insecticida tópico. Aplicar sobre la piel,15000
+Imidacloprid 10%,Pipeta antiparasitaria para pulgas,35000
+Metoclopramida 10mg,Antiemético. Dosis: 0.5 mg/kg cada 8 horas,13000
+Ondansetrón 4mg,Antiemético de alta eficacia. Dosis: 0.1-0.5 mg/kg cada 8-12 horas,34000
+Omeprazol 20mg,Inhibidor de bomba de protones. Dosis: 1 mg/kg cada 24 horas,26000
+Ranitidina 150mg,Antagonista H2. Dosis: 2 mg/kg cada 8-12 horas,18000
+Famotidina 20mg,Antagonista H2. Dosis: 0.5-1 mg/kg cada 12 horas,20000
+Furosemida 40mg,Diurético de asa. Dosis: 1-2 mg/kg cada 8-12 horas,14000
+Espironolactona 25mg,Diurético ahorrador de potasio. Dosis: 1-2 mg/kg cada 12 horas,24000
+Enalapril 5mg,Inhibidor ACE para insuficiencia cardíaca. Dosis: 0.5 mg/kg cada 12 horas,28000
+Propranolol 10mg,Beta-bloqueador. Dosis: 0.5-1 mg/kg cada 8 horas,22000
+Clorfenamina 2mg,Antihistamínico. Dosis: 0.2-0.4 mg/kg cada 8-12 horas,9000
+Difenhidramina 25mg,Antihistamínico sedante. Dosis: 1-2 mg/kg cada 8 horas,11000
+Itraconazol 100mg,Antifúngico sistémico. Dosis: 5-10 mg/kg cada 24 horas,45000
+Terbinafina 250mg,Antifúngico. Dosis: 10 mg/kg cada 24 horas,42000
+Nistatina polvo,Antifúngico tópico. Aplicar 2-3 veces al día,16000
+Condroitina + Glucosamina,Condroprotector para articulaciones. Dosis: 20-40 mg/kg cada 24 horas,38000
+Omega-3 cápsulas,Ácidos grasos para piel y articulaciones. Dosis: 40 mg/kg cada 24 horas,32000
+Complejo B inyectable,Vitaminas del complejo B. Dosis: 0.5-1 mL cada 24 horas,18000
+Vitamina D + Calcio,Suplemento mineral. Dosis: 10-20 mg/kg cada 24 horas,21000
+Lubricante ocular,Gel oftálmico. Aplicar 3-4 veces al día,14000
+Gotas oculares antibióticas,Colirio con antibiótico. Instalar 2-3 veces al día,19000
+Solución ótica antimicótica,Para limpiar y tratar otitis. Aplicar 1-2 veces al día,17000
+Gotas óticas antibióticas,Para infecciones de oído. Instalar 2-3 veces al día,16000
+Champú medicado,Champú antiséptico o antifúngico. Aplicar 2-3 veces por semana,18000
+Crema dermatológica,Crema para dermatitis. Aplicar 2-3 veces al día,15000
+Capromorelina 16mg,Estimulante del apetito. Dosis: 3 mg/kg cada 12 horas,42000
+Mirtazapina 15mg,Estimulante del apetito y ansiolítico. Dosis: 0.1-0.2 mg/kg cada 24 horas,38000
+Diazepam 5mg,Ansiolítico y relajante muscular. Dosis: 0.5-1 mg/kg cada 8 horas,19000
+Tiopental sódico 250mg,Anestésico de corta acción. Dosis: 12.5-15 mg/kg IV,28000
+Fenobarbital 30mg,Anticonvulsivante. Dosis: 2-4 mg/kg cada 8-12 horas,25000
+Levetiracetam 250mg,Anticonvulsivante moderno. Dosis: 10-20 mg/kg cada 8 horas,48000
+Suero fisiológico 0.9%,Solución salina para inyectar o lavar heridas. Usar según sea necesario,5000
+Agua destilada,Para diluciones y preparaciones. Usar según sea necesario,3000
+Alcohol 70%,Desinfectante tópico. Aplicar en heridas y zonas de inyección,4000
+Peróxido de hidrógeno 3%,Desinfectante y limpiador de heridas. Aplicar según necesidad,6000

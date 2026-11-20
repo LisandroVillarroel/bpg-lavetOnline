@@ -1,7 +1,7 @@
 import { Schema, model } from 'mongoose';
 
 const FichaSchema = new Schema({
-  propietario_Id: { type: Schema.Types.ObjectId, ref: 'usuarios', required: true },
+  tutor_Id: { type: Schema.Types.ObjectId, ref: 'usuarios', required: true },
   empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
   nombre: { type: String, required: true },
   especie_Id: { type: Schema.Types.ObjectId, ref: 'Especie', required: true },
@@ -19,6 +19,6 @@ const FichaSchema = new Schema({
 });
 
 FichaSchema.index({ empresa_Id: 1, estado: 1, nombre: 1 });
-FichaSchema.index({ propietario_Id: 1, estado: 1, nombre: 1 });
+FichaSchema.index({ tutor_Id: 1, estado: 1, nombre: 1 });
 
 export default model('Ficha', FichaSchema);

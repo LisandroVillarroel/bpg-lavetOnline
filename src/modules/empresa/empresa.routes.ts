@@ -5,6 +5,7 @@ import {
   eliminarEmpresa,
   obtenerEmpresaPorId,
   obtenerEmpresas,
+  obtenerEstadoTablasEmpresa,
   modificarMenuEmpresa,
 } from './empresa.controller';
 
@@ -14,6 +15,7 @@ const router = Router();
 router.post('/', agregarEmpresa);
 router.put('/modificar/:id', modificarEmpresa);
 router.put('/eliminar/:id', eliminarEmpresa); // Eliminación en cascada (PUT)
+router.get('/estado-tablas/:id', obtenerEstadoTablasEmpresa);
 router.get('/consulta/:id', obtenerEmpresaPorId);
 router.get('/consultaTotal', obtenerEmpresas);
 

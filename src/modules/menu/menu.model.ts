@@ -12,7 +12,7 @@ export interface IMenuItem {
 }
 
 export interface IMenu extends Document {
-  nombreMenu: 'Laboratorio' | 'Veterinaria' | 'Propietario' | 'Administración';
+  nombreMenu: 'Laboratorio' | 'Veterinaria' | 'Tutor' | 'Administración';
   menuItem: IMenuItem[];
   estado?: 'Activo' | 'Inactivo';
   usuarioCrea_id?: string;
@@ -43,7 +43,7 @@ const MenuSchema = new Schema<IMenu>(
   {
     nombreMenu: {
       type: String,
-      enum: ['Laboratorio', 'Veterinaria', 'Propietario', 'Administración'],
+      enum: ['Laboratorio', 'Veterinaria', 'Tutor', 'Administración'],
       required: true,
     },
     menuItem: [MenuItemSchema],

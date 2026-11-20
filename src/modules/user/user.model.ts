@@ -29,7 +29,7 @@ export interface IUsuario extends Document {
   region?: String;
   comuna?: string;
   MenuItem?: MenuItem[];
-  tipoUsuario?: 'Laboratorio' | 'Veterinaria' | 'Administración' | 'Propietario';
+  tipoUsuario?: 'Laboratorio' | 'Veterinaria' | 'Administración' | 'Tutor';
   veterinaria?: IVeterinaria;
   empresa?: IUsuarioEmpresa;
   fotoUrl?: string;
@@ -75,7 +75,7 @@ const UsuarioSchema = new Schema<IUsuario>({
   region: { type: String },
   comuna: { type: String },
   MenuItem: [MenuItemSchema],
-  tipoUsuario: { type: String, enum: ['Laboratorio', 'Veterinaria', 'Propietario'] },
+  tipoUsuario: { type: String, enum: ['Laboratorio', 'Veterinaria', 'Tutor'] },
   veterinaria: { type: VeterinariaSchema },
   empresa: { type: UsuarioEmpresaSchema },
   fotoUrl: { type: String },

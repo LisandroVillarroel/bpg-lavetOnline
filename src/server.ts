@@ -19,7 +19,10 @@ import examenRoutes from './modules/examen/examen.routes';
 import procedimientoRoutes from './modules/procedimiento/procedimiento.routes';
 import medicamentoRoutes from './modules/medicamento/medicamento.routes';
 import tipoCobroRoutes from './modules/tipo-cobro/tipo-cobro.routes';
+import vacunasRoutes from './modules/vacunas/vacunas.routes';
+import esquemaVacunasRoutes from './modules/esquema-vacunas/esquema-vacunas.routes';
 import tipoAtencionRoutes from './modules/tipo-atencion/tipo-atencion.routes';
+import tipoVeterinarioNuevoRoutes from './modules/tipo-veterinarios/tipo-veterinarios.routes';
 import catalogoClinicoRoutes from './modules/catalogo-clinico/catalogo-clinico.routes';
 import tipoCatalogoClinicoRoutes from './modules/tipo-catalogo-clinico/tipo-catalogo-clinico.routes';
 import razaRoutes from './modules/raza/raza.routes';
@@ -27,7 +30,7 @@ import clienteRoutes from './modules/administracion/cliente/cliente.routes';
 import fichaRoutes from './modules/ficha/ficha.routes';
 import atencionRoutes from './modules/atencion/atencion.routes';
 import hospitalizacionRoutes from './modules/hospitalizacion/hospitalizacion.routes';
-import propietarioRoutes from './modules/propietario/propietario.routes';
+import tutorRoutes from './modules/tutor/tutor.routes';
 import inventarioRoutes from './modules/inventario/inventario.routes';
 
 const app = express();
@@ -84,14 +87,17 @@ app.use('/api/usuario', authenticateToken, usuarioRoutes);
 // Rutas de cliente
 app.use('/api/cliente', authenticateToken, clienteRoutes);
 
-// Rutas de propietario
-app.use('/api/propietario', authenticateToken, propietarioRoutes);
+// Rutas de tutor
+app.use('/api/tutor', authenticateToken, tutorRoutes);
 
 // Rutas de empresa
 app.use('/api/empresa', authenticateToken, empresaRoutes);
 
 // Rutas de tipo veterinario
 app.use('/api/tipo-veterinario', authenticateToken, tipoVeterinarioRoutes);
+
+// Rutas de tipo veterinario nuevo
+app.use('/api/tipo-veterinarios', authenticateToken, tipoVeterinarioNuevoRoutes);
 
 // Rutas de rol veterinario
 app.use('/api/rol-veterinario', authenticateToken, rolVeterinarioRoutes);
@@ -113,6 +119,12 @@ app.use('/api/procedimiento', authenticateToken, procedimientoRoutes);
 
 // Rutas de medicamento
 app.use('/api/medicamento', authenticateToken, medicamentoRoutes);
+
+// Rutas de vacunas
+app.use('/api/vacunas', authenticateToken, vacunasRoutes);
+
+// Rutas de esquemas de vacunas
+app.use('/api/esquema-vacunas', authenticateToken, esquemaVacunasRoutes);
 
 // Rutas de tipo de cobro
 app.use('/api/tipo-cobro', authenticateToken, tipoCobroRoutes);
