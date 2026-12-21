@@ -1,9 +1,22 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
+
+import Empresa from './empresa.model';
+import type { MenuItem } from '../../shared/modulo/menu-item.interface';
+import Atencion from '../atencion/atencion.model';
 import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
 import Categoria from '../categoria/categoria.model';
-import Examen from '../examen/examen.model';
 import Especie from '../especie/especie.model';
+import EsquemaVacunas from '../esquema-vacunas/esquema-vacunas.model';
+import Examen from '../examen/examen.model';
+import Ficha from '../ficha/ficha.model';
+import EvolucionHospitalizacion from '../hospitalizacion/evolucion-hospitalizacion.model';
+import Hospitalizacion from '../hospitalizacion/hospitalizacion.model';
+import ArticuloInventario from '../inventario/articulo-inventario.model';
+import CategoriaProducto from '../inventario/categoria-producto.model';
+import InventarioInsumo from '../inventario/inventario-insumo.model';
+import MovimientoArticulo from '../inventario/movimiento-articulo.model';
+import MovimientoInventario from '../inventario/movimiento-inventario.model';
 import Medicamento from '../medicamento/medicamento.model';
 import Procedimiento from '../procedimiento/procedimiento.model';
 import Raza from '../raza/raza.model';
@@ -12,11 +25,8 @@ import TipoAtencion from '../tipo-atencion/tipo-atencion.model';
 import TipoCatalogoClinico from '../tipo-catalogo-clinico/tipo-catalogo-clinico.model';
 import TipoCobro from '../tipo-cobro/tipo-cobro.model';
 import TipoVeterinario from '../tipo-veterinario/tipo-veterinario.model';
-import Vacuna from '../vacunas/vacunas.model';
-import EsquemaVacunas from '../esquema-vacunas/esquema-vacunas.model';
 import { UserModel } from '../user/user.model';
-import Empresa from './empresa.model';
-import { MenuItem } from '../../shared/modulo/menu-item.interface';
+import Vacuna from '../vacunas/vacunas.model';
 
 type ApiResponse<T> = {
   error: boolean;
@@ -1202,6 +1212,72 @@ export async function modificarEmpresa(req: Request, res: Response) {
     return res
       .status(200)
       .json(buildResponse({ error: true, codigo: 500, mensaje: 'Error al actualizar empresa' }));
+  }
+}
+
+// Conserva la empresa, sus usuarios y los menús de ambos.
+export async function vaciarDatosEmpresa(req: Request, res: Response) {
+  const fallo = (codigo: number, mensaje: string) =>
+    res.status(200).json(buildResponse({ error: true, codigo, mensaje }));
+  const { id } = req.params;
+  const rut = req.body?.rutEmpresa;
+  if (!/^[a-f\d]{24}$/i.test(id) || typeof rut !== 'string' || !rut.trim()) {
+    return fallo(400, 'Indica una empresa y confirma su RUT.');
+  }
+  const usuarioId = getAuthenticatedUserId(req);
+  if (!Types.ObjectId.isValid(usuarioId)) return fallo(403, 'Operación no autorizada.');
+
+  try {
+    const empresaId = new Types.ObjectId(id);
+    const resultado = await Empresa.db.transaction(async (session) => {
+      const usuario = await UserModel.findById(usuarioId)
+        .select('tipoUsuario estadoUsuario estado empresa.empresaId')
+        .session(session)
+        .lean();
+      const propia = usuario?.empresa?.empresaId?.trim();
+      if (
+        usuario?.tipoUsuario !== 'Administración' ||
+        usuario.estadoUsuario !== 'Activo' ||
+        usuario.estado === 'Borrado' ||
+        !propia || !Types.ObjectId.isValid(propia) || empresaId.equals(propia)
+      ) {
+        return { codigo: 403, mensaje: 'Solo Administración puede vaciar datos de otra empresa.' };
+      }
+      const empresa = await Empresa.findById(empresaId).select('rutEmpresa').session(session).lean();
+      if (!empresa) return { codigo: 404, mensaje: 'Empresa no encontrada.' };
+      if (rut.trim().toUpperCase() !== empresa.rutEmpresa.trim().toUpperCase()) {
+        return { codigo: 400, mensaje: 'El RUT no coincide con la empresa seleccionada.' };
+      }
+
+      // Hay registros históricos con el identificador como texto y otros como ObjectId.
+      const ids = { $in: [empresaId, empresaId.toHexString()] };
+      const modelos = [
+        EvolucionHospitalizacion, Hospitalizacion, MovimientoArticulo, MovimientoInventario,
+        Atencion, Ficha, InventarioInsumo, ArticuloInventario, CategoriaProducto,
+        EsquemaVacunas, Vacuna, CatalogoClinico, TipoCatalogoClinico, TipoCobro,
+        TipoAtencion, Procedimiento, Medicamento, Examen, Categoria, Raza, Especie,
+      ];
+      let eliminados = 0;
+      for (const modelo of modelos) {
+        const resultado = await modelo.collection.deleteMany({ empresa_Id: ids }, { session });
+        eliminados += resultado.deletedCount;
+      }
+      for (const modelo of [TipoVeterinario, RolVeterinario]) {
+        const resultado = await modelo.collection.deleteMany({ idEmpresa: ids }, { session });
+        eliminados += resultado.deletedCount;
+      }
+      return { codigo: 200, mensaje: 'Datos eliminados correctamente.', eliminados };
+    });
+    if (!('eliminados' in resultado)) return fallo(resultado.codigo, resultado.mensaje);
+    return res.status(200).json(buildResponse({
+      data: { eliminados: resultado.eliminados },
+      mensaje: resultado.mensaje,
+    }));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 20) {
+      return fallo(500, 'No se puede vaciar la empresa: MongoDB debe admitir transacciones.');
+    }
+    return fallo(500, 'No se pudo completar el vaciado. Verifica los datos antes de reintentar.');
   }
 }
 

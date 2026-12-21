@@ -1,6 +1,8 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
+
 import Ficha from './ficha.model';
 import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
+import { UserModel } from '../user/user.model';
 
 const buildResponse = <T>(
   overrides?: Partial<{ error: boolean; data: T | null; codigo: number; mensaje: string }>,
@@ -21,6 +23,56 @@ const fichaPopulate = [
   { path: 'raza_Id', select: 'nombre' },
 ];
 
+function patronNombre(texto: string): RegExp {
+  const letras: Record<string, string> = {
+    a: '[aá]', e: '[eé]', i: '[ií]', o: '[oó]', u: '[uúü]', n: '[nñ]',
+  };
+  const patron = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/[aeioun]/g, (letra) => letras[letra])
+    .replace(/\s+/g, '\\s+');
+  return new RegExp(patron, 'i');
+}
+
+async function buscarFichas(empresaId: string, texto: string, tutorId: string | null) {
+  const nombre = patronNombre(texto);
+  const criterios: Record<string, unknown>[] = [
+    {
+      $expr: {
+        $regexMatch: {
+          input: { $concat: [
+            { $ifNull: ['$nombres', ''] }, ' ',
+            { $ifNull: ['$apellidoPaterno', ''] }, ' ',
+            { $ifNull: ['$apellidoMaterno', ''] },
+          ] },
+          regex: nombre,
+        },
+      },
+    },
+  ];
+  const rut = texto.replace(/[.\s-]/g, '');
+  if (/^\d{2,}[kK]?$/.test(rut)) {
+    criterios.push({ rutUsuario: new RegExp(rut.split('').join('[.\\s-]?'), 'i') });
+  }
+  const tutores = await UserModel.distinct('_id', {
+    'empresa.empresaId': empresaId,
+    ...(tutorId ? { _id: tutorId } : {}),
+    $or: criterios,
+  });
+  return Ficha.find({
+    empresa_Id: empresaId,
+    estado: 'Activo',
+    ...(tutorId ? { tutor_Id: tutorId } : {}),
+    $or: [{ nombre }, { tutor_Id: { $in: tutores } }],
+  })
+    .select('nombre tutor_Id especie_Id')
+    .sort({ nombre: 1, _id: 1 })
+    .limit(15)
+    .populate('tutor_Id', 'nombres apellidoPaterno apellidoMaterno rutUsuario')
+    .populate('especie_Id', 'nombre')
+    .lean();
+}
+
 export async function obtenerFichasPorEmpresa(req: Request, res: Response) {
   try {
     const { empresaId } = req.params;
@@ -29,6 +81,16 @@ export async function obtenerFichasPorEmpresa(req: Request, res: Response) {
       return res
         .status(200)
         .json(buildResponse({ error: true, codigo: 403, mensaje: 'Empresa no autorizada' }));
+    }
+    if (req.query.buscar !== undefined) {
+      const texto = typeof req.query.buscar === 'string' ? req.query.buscar.trim() : '';
+      if (texto.length < 3 || texto.length > 100) {
+        return res.status(200).json(buildResponse({
+          error: true, codigo: 400, mensaje: 'La búsqueda debe tener entre 3 y 100 caracteres',
+        }));
+      }
+      const fichas = await buscarFichas(empresaId, texto, access.tutorId);
+      return res.status(200).json(buildResponse({ data: fichas }));
     }
     const filtro: Record<string, unknown> = {
       estado: 'Activo',

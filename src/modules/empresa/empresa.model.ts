@@ -1,5 +1,8 @@
-import { Schema, model, Document } from 'mongoose';
-import { MenuItem, MenuItemSchema } from '../../shared/modulo/menu-item.interface';
+import type { Document } from 'mongoose';
+import { Schema, model } from 'mongoose';
+
+import type { MenuItem} from '../../shared/modulo/menu-item.interface';
+import { MenuItemSchema } from '../../shared/modulo/menu-item.interface';
 
 export interface Empresa extends Document {
   rutEmpresa: string;

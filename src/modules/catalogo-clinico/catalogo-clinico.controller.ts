@@ -1,8 +1,8 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
-import { UserModel } from '../user/user.model';
-import TipoCatalogoClinico from '../tipo-catalogo-clinico/tipo-catalogo-clinico.model';
 import CatalogoClinico from './catalogo-clinico.model';
+import TipoCatalogoClinico from '../tipo-catalogo-clinico/tipo-catalogo-clinico.model';
+import { UserModel } from '../user/user.model';
 
 type ApiResponse<T> = { error: boolean; data: T | null; codigo: number; mensaje: string };
 

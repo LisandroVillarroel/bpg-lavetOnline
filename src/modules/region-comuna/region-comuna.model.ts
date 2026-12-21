@@ -1,4 +1,5 @@
-import { Schema, model, Document } from 'mongoose';
+import type { Document } from 'mongoose';
+import { Schema, model } from 'mongoose';
 
 export interface IRegionComuna extends Document {
   region: string;

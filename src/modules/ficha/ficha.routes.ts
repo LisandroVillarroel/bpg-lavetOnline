@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import * as fichaCtrl from './ficha.controller';
 
 const router = Router();

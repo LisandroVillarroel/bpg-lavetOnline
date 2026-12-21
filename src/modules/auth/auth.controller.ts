@@ -1,7 +1,8 @@
 import { UserModel } from '../user/user.model';
 import Empresa from '../empresa/empresa.model';
-import { Request, Response } from 'express';
+
 import { compare, hash } from 'bcryptjs';
+import type { Request, Response } from 'express';
 // Devuelve el usuario autenticado a partir del token
 export async function me(req: Request, res: Response) {
   // @ts-ignore
@@ -30,7 +31,9 @@ export async function me(req: Request, res: Response) {
 
   res.json(usuarioObj);
 }
-import jwt, { Secret } from 'jsonwebtoken';
+import type { Secret } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
+
 import { env } from '../../config/env';
 
 type ApiResponse<T> = {

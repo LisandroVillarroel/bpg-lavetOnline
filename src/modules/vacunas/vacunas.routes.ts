@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import * as vacunasCtrl from './vacunas.controller';
 
 const router = Router();

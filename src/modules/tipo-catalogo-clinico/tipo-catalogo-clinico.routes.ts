@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import * as tipoCatalogoClinicoCtrl from './tipo-catalogo-clinico.controller';
 
 const router = Router();

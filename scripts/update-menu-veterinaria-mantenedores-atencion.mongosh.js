@@ -4,7 +4,7 @@ const rutaPadre = 'mantenedores';
 const itemsRequeridos = [
   { despliegaNombre: 'Procedimientos', iconoNombre: 'healing', route: 'procedimiento' },
   { despliegaNombre: 'Medicamentos', iconoNombre: 'medication', route: 'medicamento' },
-  { despliegaNombre: 'Tipos de Cobro', iconoNombre: 'payments', route: 'tipo-cobro' },
+  { despliegaNombre: 'Tipos de cargo adicional', iconoNombre: 'payments', route: 'tipo-cobro' },
   { despliegaNombre: 'Tipos de Atención', iconoNombre: 'medical_services', route: 'tipo-atencion' },
   { despliegaNombre: 'Catálogo Clínico', iconoNombre: 'library_books', route: 'catalogo-clinico' },
   {

@@ -1,5 +1,6 @@
+import type { Request, Response } from 'express';
+
 import Especie from './especie.model';
-import { Request, Response } from 'express';
 import Raza from '../raza/raza.model';
 
 type ApiResponse<T> = {

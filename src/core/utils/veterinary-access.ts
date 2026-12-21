@@ -1,4 +1,5 @@
-import { Request } from 'express';
+import type { Request } from 'express';
+
 import { UserModel } from '../../modules/user/user.model';
 
 export type VeterinaryAccess = {

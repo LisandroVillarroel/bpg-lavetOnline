@@ -17,7 +17,8 @@ const VacunaSchema = new Schema(
 
 const InsumoSchema = new Schema(
   {
-    insumo_Id: { type: Schema.Types.ObjectId, ref: 'Insumo' },
+    insumo_Id: { type: Schema.Types.ObjectId, ref: 'CatalogoClinico' },
+    articuloInventario_Id: { type: Schema.Types.ObjectId, ref: 'ArticuloInventario' },
     nombre: { type: String },
     cantidad: { type: Number },
     costoUnitario: { type: Number },
@@ -55,6 +56,8 @@ const RecetaAtencionSchema = new Schema(
     frecuencia: { type: String },
     duracionDias: { type: Number, default: 0 },
     cantidad: { type: Number, default: 1 },
+    // Ausente en recetas históricas; null indica receta sin entrega.
+    cantidadEntregada: { type: Number, min: 0 },
     precioUnitario: { type: Number, default: 0 },
     subtotal: { type: Number, default: 0 },
   },
@@ -117,6 +120,7 @@ const AtencionSchema = new Schema({
   fechaAtencion: { type: Date, default: Date.now },
   tipoAtencion_Id: { type: Schema.Types.ObjectId, ref: 'TipoAtencion' },
   tipoAtencion: { type: String, required: true },
+  tarifaBase: { type: Number, min: 0, default: 0 },
   motivo_Id: { type: Schema.Types.ObjectId, ref: 'CatalogoClinico' },
   motivo: { type: String },
   diagnostico_Id: { type: Schema.Types.ObjectId, ref: 'CatalogoClinico' },

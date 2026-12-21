@@ -1,4 +1,5 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
+
 import EsquemaVacuna from './esquema-vacunas.model';
 
 type ApiResponse<T> = {

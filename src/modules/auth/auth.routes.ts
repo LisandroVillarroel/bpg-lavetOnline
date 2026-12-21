@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import { changePassword, login, me } from './auth.controller';
 import { authenticateToken } from './auth.middleware';
 

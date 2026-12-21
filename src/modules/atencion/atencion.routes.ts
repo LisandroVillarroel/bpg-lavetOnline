@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import * as atencionCtrl from './atencion.controller';
 
 const router = Router();

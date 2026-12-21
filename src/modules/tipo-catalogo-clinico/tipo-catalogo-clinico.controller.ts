@@ -1,7 +1,7 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
-import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
 import TipoCatalogoClinico from './tipo-catalogo-clinico.model';
+import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
 
 const buildResponse = <T>(
   overrides?: Partial<{ error: boolean; data: T | null; codigo: number; mensaje: string }>,

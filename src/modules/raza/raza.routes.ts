@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import * as razaCtrl from './raza.controller';
 
 const router = Router();

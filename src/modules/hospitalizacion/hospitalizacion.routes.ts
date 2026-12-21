@@ -1,4 +1,5 @@
 import { Router } from 'express';
+
 import * as hospitalizacionCtrl from './hospitalizacion.controller';
 
 const router = Router();

@@ -1,5 +1,8 @@
-import mongoose, { Schema, Document } from 'mongoose';
-import { MenuItem, MenuItemSchema } from '../../shared/modulo/menu-item.interface';
+import type { Document } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
+
+import type { MenuItem} from '../../shared/modulo/menu-item.interface';
+import { MenuItemSchema } from '../../shared/modulo/menu-item.interface';
 export interface IUsuarioEmpresa {
   empresaId: string;
   rutEmpresa: string;
@@ -26,7 +29,7 @@ export interface IUsuario extends Document {
   telefono?: string;
   email?: string;
   direccion?: string;
-  region?: String;
+  region?: string;
   comuna?: string;
   MenuItem?: MenuItem[];
   tipoUsuario?: 'Laboratorio' | 'Veterinaria' | 'Administración' | 'Tutor';

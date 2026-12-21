@@ -1,5 +1,6 @@
+import type { Request, Response } from 'express';
+
 import Raza from './raza.model';
-import { Request, Response } from 'express';
 
 type ApiResponse<T> = {
   error: boolean;

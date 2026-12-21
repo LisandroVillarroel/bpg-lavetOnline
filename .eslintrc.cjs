@@ -1,3 +1,18 @@
+/**
+ * DEPRECATED: ESLint v8 format
+ * 
+ * This file has been replaced by eslint.config.mjs
+ * which uses the modern ESLint v9 flat config format.
+ * 
+ * To migrate from CommonJS to ES modules:
+ * - ESLint v9 requires flat config (eslint.config.js or .mjs)
+ * - See: https://eslint.org/docs/latest/use/configure/migration-guide
+ * 
+ * This file is kept for historical reference only.
+ * DO NOT USE - Use eslint.config.mjs instead.
+ */
+
+/*
 module.exports = {
   root: true,
   parser: '@typescript-eslint/parser',
@@ -38,3 +53,5 @@ module.exports = {
     },
   },
 };
+*/
+

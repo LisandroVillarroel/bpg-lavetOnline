@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
 import TipoAtencion from './tipo-atencion.model';
 
@@ -16,6 +16,13 @@ const buildResponse = <T>(overrides?: Partial<ApiResponse<T>>): ApiResponse<T> =
   mensaje: 'ok',
   ...overrides,
 });
+
+const tarifaValida = (valor: unknown) =>
+  valor === undefined || (typeof valor === 'number' && Number.isSafeInteger(valor) && valor >= 0);
+
+const tarifaInvalida = (res: Response) => res.status(400).json(
+  buildResponse({ error: true, codigo: 400, mensaje: 'La tarifa base debe ser un monto entero no negativo' }),
+);
 
 export async function getAll(req: Request, res: Response) {
   try {
@@ -78,6 +85,7 @@ export async function getById(req: Request, res: Response) {
 
 export async function create(req: Request, res: Response) {
   try {
+    if (!tarifaValida(req.body?.tarifaBase)) return tarifaInvalida(res);
     const tipoAtencion = new TipoAtencion({
       ...req.body,
       estado: 'Activo',
@@ -105,6 +113,7 @@ export async function create(req: Request, res: Response) {
 
 export async function update(req: Request, res: Response) {
   try {
+    if (!tarifaValida(req.body?.tarifaBase)) return tarifaInvalida(res);
     const usuarioModifica_id = req.user?._id || req.user?.id;
     const tipoAtencion = await TipoAtencion.findByIdAndUpdate(
       req.params.id,
@@ -113,7 +122,7 @@ export async function update(req: Request, res: Response) {
         usuarioModifica_id,
         fechaHora_Modifica: new Date(),
       },
-      { new: true },
+      { new: true, runValidators: true },
     );
 
     if (!tipoAtencion) {

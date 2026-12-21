@@ -1,7 +1,8 @@
+import { hash } from 'bcryptjs';
+import type { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { hash } from 'bcryptjs';
-import { Request, Response } from 'express';
+
 import { UserModel } from '../user/user.model';
 
 type ApiResponse<T> = {

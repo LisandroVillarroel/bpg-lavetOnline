@@ -1,17 +1,21 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
+import type { ClientSession} from 'mongoose';
+import { Types } from 'mongoose';
+
 import Atencion from './atencion.model';
-import Ficha from '../ficha/ficha.model';
-import Procedimiento from '../procedimiento/procedimiento.model';
-import Medicamento from '../medicamento/medicamento.model';
-import TipoCobro from '../tipo-cobro/tipo-cobro.model';
-import TipoAtencion from '../tipo-atencion/tipo-atencion.model';
-import { UserModel } from '../user/user.model';
-import Examen from '../examen/examen.model';
-import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
 import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
+import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
+import Examen from '../examen/examen.model';
+import Ficha from '../ficha/ficha.model';
+import ArticuloInventario from '../inventario/articulo-inventario.model';
 import InventarioInsumo from '../inventario/inventario-insumo.model';
+import MovimientoArticulo from '../inventario/movimiento-articulo.model';
 import MovimientoInventario from '../inventario/movimiento-inventario.model';
-import { ClientSession, Types } from 'mongoose';
+import Medicamento from '../medicamento/medicamento.model';
+import Procedimiento from '../procedimiento/procedimiento.model';
+import TipoAtencion from '../tipo-atencion/tipo-atencion.model';
+import TipoCobro from '../tipo-cobro/tipo-cobro.model';
+import { UserModel } from '../user/user.model';
 
 const buildResponse = <T>(
   overrides?: Partial<{ error: boolean; data: T | null; codigo: number; mensaje: string }>,
@@ -70,6 +74,7 @@ type AtencionRecetaPayload = {
   frecuencia?: string;
   duracionDias?: number;
   cantidad?: number;
+  cantidadEntregada?: number | null;
   precioUnitario?: number;
 };
 
@@ -113,67 +118,216 @@ const toPositiveOrDefault = (value: unknown, fallback = 1): number => {
 
 const normalizeString = (value: unknown): string => String(value ?? '').trim();
 
-async function actualizarStockPorAtencion(
-  insumos: unknown,
+class InsumoInvalido extends Error {}
+
+type InsumoAtencion = {
+  articuloInventario_Id?: Types.ObjectId | string | null;
+  insumo_Id?: Types.ObjectId | string | null;
+  nombre?: string | null;
+  cantidad?: number | null;
+  costoUnitario?: number | null;
+};
+
+async function prepararInsumos(
+  items: unknown,
+  empresaId: string,
+  anteriores: InsumoAtencion[] = [],
+) {
+  if (items === undefined) return anteriores;
+  if (!Array.isArray(items)) throw new InsumoInvalido('Lista de insumos inválida.');
+  const ids = items.map((item) => normalizeString(item?.articuloInventario_Id)).filter(Boolean);
+  if (ids.some((id) => !Types.ObjectId.isValid(id))) {
+    throw new InsumoInvalido('Selecciona un artículo válido de Inventario.');
+  }
+  const articulos = ids.length
+    ? await ArticuloInventario.find({
+        _id: { $in: ids },
+        empresa_Id: empresaId,
+        estado: 'Activo',
+      }).lean()
+    : [];
+  const historicos = anteriores.filter((item) => item.insumo_Id && !item.articuloInventario_Id);
+  return items.map((item): InsumoAtencion => {
+    const id = normalizeString(item?.articuloInventario_Id);
+    const cantidad = Number(item?.cantidad);
+    if (!Number.isFinite(cantidad) || cantidad <= 0) {
+      throw new InsumoInvalido('La cantidad del insumo debe ser mayor que cero.');
+    }
+    if (!id) {
+      const index = historicos.findIndex(
+        (prev) => String(prev.insumo_Id) === item.insumo_Id && prev.cantidad === cantidad,
+      );
+      if (index < 0)
+        throw new InsumoInvalido('Selecciona un artículo de Inventario para cada insumo.');
+      return historicos.splice(index, 1)[0];
+    }
+    const articulo = articulos.find((a) => String(a._id) === id);
+    if (!articulo)
+      throw new InsumoInvalido('El insumo no está activo en Inventario. Vuelve a seleccionarlo.');
+    const anterior = anteriores.find((prev) => String(prev.articuloInventario_Id) === id);
+    return {
+      articuloInventario_Id: articulo._id,
+      nombre: articulo.nombreProducto,
+      cantidad,
+      costoUnitario: anterior?.costoUnitario ?? articulo.precioVenta,
+    };
+  });
+}
+
+async function guardarConStock<T>(
+  anteriores: InsumoAtencion[],
+  nuevos: InsumoAtencion[],
   empresaId: string,
   atencionId: unknown,
   usuarioId: string,
-  tipo: 'Entrada' | 'Salida',
-  session?: ClientSession,
+  guardar: (session?: ClientSession) => Promise<T>,
 ) {
-  if (!Array.isArray(insumos)) return;
-  const cantidades = new Map<string, number>();
-  for (const item of insumos as Array<Record<string, unknown>>) {
-    const insumoId = normalizeString(item.insumo_Id);
-    const cantidad = toPositiveOrDefault(item.cantidad, 1);
-    if (insumoId) cantidades.set(insumoId, (cantidades.get(insumoId) ?? 0) + cantidad);
+  if (!anteriores.length && !nuevos.length) return guardar();
+  const cambios = new Map<string, number>();
+  const historicos = new Set<string>();
+  for (const [items, signo] of [
+    [anteriores, -1],
+    [nuevos, 1],
+  ] as const) {
+    for (const item of items) {
+      if (item.articuloInventario_Id) {
+        const id = String(item.articuloInventario_Id);
+        cambios.set(id, (cambios.get(id) ?? 0) + signo * (item.cantidad ?? 1));
+      } else if (item.insumo_Id) {
+        historicos.add(String(item.insumo_Id));
+      }
+    }
   }
-
-  for (const [insumoId, cantidad] of cantidades) {
-    const filtro = {
-      empresa_Id: empresaId,
-      insumo_Id: insumoId,
-      estado: 'Activo',
-      ...(tipo === 'Salida' ? { stock: { $gte: cantidad } } : {}),
-    };
-    const inventario = await InventarioInsumo.findOneAndUpdate(
-      filtro,
-      {
-        $inc: { stock: tipo === 'Salida' ? -cantidad : cantidad },
-        $set: {
-          usuarioModifica_id: new Types.ObjectId(usuarioId),
-          fechaHora_Modifica: new Date(),
-        },
-      },
-      { new: false, ...(session ? { session } : {}) },
-    );
-    if (!inventario)
-      throw new Error(
-        tipo === 'Salida'
-          ? `Stock insuficiente para ${insumoId}`
-          : `Insumo sin inventario ${insumoId}`,
-      );
-    const stockAnterior = inventario.stock;
-    const stockPosterior = tipo === 'Salida' ? stockAnterior - cantidad : stockAnterior + cantidad;
-    await MovimientoInventario.create(
-      [
-        {
-          inventarioInsumo_Id: inventario._id,
-          insumo_Id: insumoId,
+  return Atencion.db
+    .transaction(async (session) => {
+      for (const [id, diferencia] of cambios) {
+        if (!diferencia) continue;
+        const articulo = await ArticuloInventario.findOneAndUpdate(
+          {
+            _id: id,
+            empresa_Id: empresaId,
+            estado: 'Activo',
+            ...(diferencia > 0 ? { cantidad: { $gte: diferencia } } : {}),
+          },
+          {
+            $inc: { cantidad: -diferencia },
+            usuarioModifica_id: usuarioId,
+            fechaHora_Modifica: new Date(),
+          },
+          { new: false, session },
+        );
+        if (!articulo) {
+          const item = nuevos.find((i) => String(i.articuloInventario_Id) === id);
+          throw new InsumoInvalido(
+            `Inventario no disponible o stock insuficiente para ${item?.nombre ?? 'el insumo'}. Revisa Inventario.`,
+          );
+        }
+        await MovimientoArticulo.create(
+          [
+            {
+              articuloInventario_Id: articulo._id,
+              empresa_Id: empresaId,
+              atencion_Id: atencionId,
+              tipo: diferencia > 0 ? 'Salida' : 'Entrada',
+              cantidad: Math.abs(diferencia),
+              cantidadAnterior: articulo.cantidad,
+              cantidadPosterior: articulo.cantidad - diferencia,
+              motivo: 'Atención veterinaria',
+              usuarioCrea_id: usuarioId,
+            },
+          ],
+          { session },
+        );
+      }
+      // Las ediciones antiguas pudieron guardar la atención aunque fallara la salida.
+      for (const insumoId of historicos) {
+        const total = (items: InsumoAtencion[]) =>
+          items.reduce(
+            (suma, item) =>
+              String(item.insumo_Id) === insumoId ? suma + (item.cantidad ?? 1) : suma,
+            0,
+          );
+        const retirados = total(anteriores) - total(nuevos);
+        if (retirados <= 0) continue;
+        const movimientos = await MovimientoInventario.find({
           empresa_Id: empresaId,
           atencion_Id: atencionId,
+          insumo_Id: insumoId,
           origen: 'ATENCION',
-          tipo,
+        })
+          .session(session)
+          .lean();
+        const saldo = movimientos.reduce(
+          (suma, mov) => suma + (mov.tipo === 'Salida' ? mov.cantidad : -mov.cantidad),
+          0,
+        );
+        const cantidad = Math.min(retirados, saldo);
+        if (cantidad <= 0) continue;
+        await devolverInsumoHistorico(
+          insumoId,
           cantidad,
-          stockAnterior,
-          stockPosterior,
-          costoUnitario: inventario.costoUnitario,
-          usuarioCrea_id: usuarioId,
-        },
-      ],
-      session ? { session } : undefined,
-    );
-  }
+          empresaId,
+          atencionId,
+          usuarioId,
+          session,
+        );
+      }
+      const resultado = await guardar(session);
+      if (!resultado)
+        throw new InsumoInvalido('La atención cambió. Vuelve a abrirla antes de guardar.');
+      return resultado;
+    })
+    .catch((error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 20) {
+        throw new InsumoInvalido(
+          'El servidor MongoDB debe admitir transacciones para guardar insumos. Contacta al administrador.',
+        );
+      }
+      throw error;
+    });
+}
+
+async function devolverInsumoHistorico(
+  insumoId: string,
+  cantidad: number,
+  empresaId: string,
+  atencionId: unknown,
+  usuarioId: string,
+  session: ClientSession,
+) {
+  const inventario = await InventarioInsumo.findOneAndUpdate(
+    { empresa_Id: empresaId, insumo_Id: insumoId, estado: 'Activo' },
+    {
+      $inc: { stock: cantidad },
+      $set: {
+        usuarioModifica_id: new Types.ObjectId(usuarioId),
+        fechaHora_Modifica: new Date(),
+      },
+    },
+    { new: false, session },
+  );
+  if (!inventario)
+    throw new InsumoInvalido('No se pudo devolver el insumo al inventario histórico.');
+  const stockAnterior = inventario.stock;
+  const stockPosterior = stockAnterior + cantidad;
+  await MovimientoInventario.create(
+    [
+      {
+        inventarioInsumo_Id: inventario._id,
+        insumo_Id: insumoId,
+        empresa_Id: empresaId,
+        atencion_Id: atencionId,
+        origen: 'ATENCION',
+        tipo: 'Entrada',
+        cantidad,
+        stockAnterior,
+        stockPosterior,
+        costoUnitario: inventario.costoUnitario,
+        usuarioCrea_id: usuarioId,
+      },
+    ],
+    { session },
+  );
 }
 
 async function construirCampoClinico(
@@ -246,35 +400,28 @@ async function construirSnapshotClinico(fichaId: unknown, profesionalId: unknown
   };
 }
 
+class TipoAtencionInvalido extends Error {}
+
 async function construirTipoAtencion(payload: TipoAtencionPayload, empresaId: string) {
   const tipoAtencionId = normalizeString(payload.tipoAtencion_Id);
   const tipoAtencionTexto = normalizeString(payload.tipoAtencion);
 
-  if (!tipoAtencionId) {
-    return {
-      tipoAtencion_Id: undefined,
-      tipoAtencion: tipoAtencionTexto,
-    };
-  }
-
   const tipoAtencionCatalogo = await TipoAtencion.findOne({
-    _id: tipoAtencionId,
+    ...(tipoAtencionId ? { _id: tipoAtencionId } : { nombre: tipoAtencionTexto }),
     empresa_Id: empresaId,
     estado: 'Activo',
   })
-    .select('_id nombre')
+    .select('_id nombre tarifaBase')
     .lean();
 
   if (!tipoAtencionCatalogo) {
-    return {
-      tipoAtencion_Id: undefined,
-      tipoAtencion: tipoAtencionTexto,
-    };
+    throw new TipoAtencionInvalido('Selecciona un tipo de atención activo de la empresa');
   }
 
   return {
     tipoAtencion_Id: String(tipoAtencionCatalogo._id),
     tipoAtencion: normalizeString(tipoAtencionCatalogo.nombre),
+    tarifaBase: tipoAtencionCatalogo.tarifaBase ?? 0,
   };
 }
 
@@ -392,9 +539,12 @@ async function construirProcedimientos(
     .filter((item) => !!item.nombre || !!item.procedimiento_Id);
 }
 
+class EntregaRecetaInvalida extends Error {}
+
 async function construirRecetas(
   recetasPayload: unknown,
   empresaId: string,
+  esEdicion = false,
 ): Promise<
   Array<{
     medicamento_Id?: string;
@@ -403,6 +553,7 @@ async function construirRecetas(
     frecuencia: string;
     duracionDias: number;
     cantidad: number;
+    cantidadEntregada: number | null;
     precioUnitario: number;
     subtotal: number;
   }>
@@ -434,11 +585,19 @@ async function construirRecetas(
       const frecuencia = normalizeString(item.frecuencia);
       const duracionDias = Math.max(0, Math.round(toNumber(item.duracionDias, 0)));
       const cantidad = toPositiveOrDefault(item.cantidad, 1);
+      if (esEdicion && item.cantidadEntregada === undefined) {
+        throw new EntregaRecetaInvalida('Actualiza el formulario para confirmar la entrega de medicamentos');
+      }
+      const cantidadEntregada = item.cantidadEntregada ?? null;
+      if (cantidadEntregada !== null && (!Number.isFinite(cantidadEntregada) ||
+          cantidadEntregada <= 0 || cantidadEntregada > cantidad)) {
+        throw new EntregaRecetaInvalida('La cantidad entregada debe ser mayor que cero y no superar la recetada');
+      }
       const precioUnitario = toPositive(
         item.precioUnitario,
         toPositive(medicamentoCatalogo?.precio, 0),
       );
-      const subtotal = roundMoney(cantidad * precioUnitario);
+      const subtotal = roundMoney((cantidadEntregada ?? 0) * precioUnitario);
 
       return {
         ...(medicamentoId ? { medicamento_Id: medicamentoId } : {}),
@@ -447,6 +606,7 @@ async function construirRecetas(
         frecuencia,
         duracionDias,
         cantidad,
+        cantidadEntregada,
         precioUnitario,
         subtotal,
       };
@@ -509,6 +669,7 @@ async function construirCobros(
 }
 
 function construirResumenCobro(payload: {
+  tarifaBase: number;
   vacunas: unknown;
   insumos: unknown;
   procedimientos: Array<{ subtotal: number }>;
@@ -538,7 +699,7 @@ function construirResumenCobro(payload: {
     payload.cobros.reduce((total, item) => total + toPositive(item.descuento, 0), 0),
   );
   const subtotal = roundMoney(
-    subtotalVacunas +
+    payload.tarifaBase + subtotalVacunas +
       subtotalInsumos +
       subtotalProcedimientos +
       subtotalRecetas +
@@ -905,9 +1066,11 @@ export async function crearAtencion(req: Request, res: Response) {
     const recetas = await construirRecetas(req.body?.recetas, String(ficha.empresa_Id));
     const cobros = await construirCobros(req.body?.cobros, String(ficha.empresa_Id));
     const examenes = await construirExamenes(req.body?.examenes, String(ficha.empresa_Id));
+    const insumos = await prepararInsumos(req.body?.insumos, String(ficha.empresa_Id));
     const resumenCobro = construirResumenCobro({
+      tarifaBase: tipoAtencion.tarifaBase,
       vacunas: req.body?.vacunas,
-      insumos: req.body?.insumos,
+      insumos,
       procedimientos,
       recetas,
       examenes,
@@ -918,10 +1081,12 @@ export async function crearAtencion(req: Request, res: Response) {
 
     const atencion = new Atencion({
       ...req.body,
+      insumos,
       ficha_Id: ficha._id,
       empresa_Id: ficha.empresa_Id,
       tipoAtencion_Id: tipoAtencion.tipoAtencion_Id,
       tipoAtencion: tipoAtencion.tipoAtencion,
+      tarifaBase: tipoAtencion.tarifaBase,
       motivo_Id: motivo.id,
       motivo: motivo.texto,
       diagnostico_Id: diagnostico.id,
@@ -936,14 +1101,10 @@ export async function crearAtencion(req: Request, res: Response) {
       estado: 'Activo',
       fechaHora_Crea: new Date(),
     });
-    await actualizarStockPorAtencion(
-      atencion.insumos,
-      String(ficha.empresa_Id),
-      atencion._id,
-      access.userId,
-      'Salida',
+    await guardarConStock(
+      [], insumos, String(ficha.empresa_Id), atencion._id, access.userId,
+      (session) => atencion.save({ session }),
     );
-    await atencion.save();
     await atencion.populate(atencionPopulate);
 
     return res.status(200).json(
@@ -952,7 +1113,11 @@ export async function crearAtencion(req: Request, res: Response) {
         mensaje: 'Atención creada correctamente',
       }),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof InsumoInvalido)
+      return res.status(200).json(buildResponse({ error: true, codigo: 409, mensaje: error.message }));
+    if (error instanceof EntregaRecetaInvalida || error instanceof TipoAtencionInvalido)
+      return res.status(400).json(buildResponse({ error: true, codigo: 400, mensaje: error.message }));
     return res.status(200).json(
       buildResponse({
         error: true,
@@ -999,13 +1164,17 @@ export async function modificarAtencion(req: Request, res: Response) {
       req.body?.procedimientos,
       String(ficha.empresa_Id),
     );
-    const tipoAtencion = await construirTipoAtencion(
-      {
-        tipoAtencion_Id: req.body?.tipoAtencion_Id,
-        tipoAtencion: req.body?.tipoAtencion,
-      },
-      String(ficha.empresa_Id),
-    );
+    const tipoId = normalizeString(req.body?.tipoAtencion_Id);
+    const mismoTipo = tipoId
+      ? tipoId === String(atencionActual.tipoAtencion_Id ?? '')
+      : normalizeString(req.body?.tipoAtencion) === atencionActual.tipoAtencion;
+    const tipoAtencion = mismoTipo
+      ? {
+          tipoAtencion_Id: atencionActual.tipoAtencion_Id,
+          tipoAtencion: atencionActual.tipoAtencion,
+          tarifaBase: atencionActual.tarifaBase ?? 0,
+        }
+      : await construirTipoAtencion(req.body, String(ficha.empresa_Id));
     const motivo = await construirCampoClinico(
       req.body?.motivo_Id,
       req.body?.motivo,
@@ -1018,12 +1187,14 @@ export async function modificarAtencion(req: Request, res: Response) {
       'DIAGNOSTICO',
       String(ficha.empresa_Id),
     );
-    const recetas = await construirRecetas(req.body?.recetas, String(ficha.empresa_Id));
+    const recetas = await construirRecetas(req.body?.recetas, String(ficha.empresa_Id), true);
+    const insumos = await prepararInsumos(req.body?.insumos, String(ficha.empresa_Id), atencionActual.insumos);
     const cobros = await construirCobros(req.body?.cobros, String(ficha.empresa_Id));
     const examenes = await construirExamenes(req.body?.examenes, String(ficha.empresa_Id));
     const resumenCobro = construirResumenCobro({
+      tarifaBase: tipoAtencion.tarifaBase,
       vacunas: req.body?.vacunas,
-      insumos: req.body?.insumos,
+      insumos,
       procedimientos,
       recetas,
       examenes,
@@ -1032,30 +1203,46 @@ export async function modificarAtencion(req: Request, res: Response) {
     });
     const snapshotClinico = await construirSnapshotClinico(ficha._id, access?.userId);
 
-    const atencion = await Atencion.findOneAndUpdate(
-      { _id: req.params.id, empresa_Id: ficha.empresa_Id, ficha_Id: ficha._id },
-      {
-        ...req.body,
-        ficha_Id: ficha._id,
-        empresa_Id: ficha.empresa_Id,
-        tipoAtencion_Id: tipoAtencion.tipoAtencion_Id,
-        tipoAtencion: tipoAtencion.tipoAtencion,
-        motivo_Id: motivo.id,
-        motivo: motivo.texto,
-        diagnostico_Id: diagnostico.id,
-        diagnostico: diagnostico.texto,
-        procedimientos,
-        recetas,
-        examenes,
-        cobros,
-        resumenCobro,
-        snapshotClinico,
-        valorTotal: resumenCobro.total,
-        usuarioModifica_id,
-        fechaHora_Modifica: new Date(),
-      },
-      { new: true },
-    ).populate(atencionPopulate);
+    const atencion = await guardarConStock(
+      atencionActual.insumos,
+      insumos,
+      String(ficha.empresa_Id),
+      atencionActual._id,
+      access.userId,
+      async (session) =>
+        Atencion.findOneAndUpdate(
+          {
+            _id: req.params.id,
+            empresa_Id: ficha.empresa_Id,
+            ficha_Id: ficha._id,
+            estado: 'Activo',
+            fechaHora_Modifica: atencionActual.fechaHora_Modifica ?? null,
+          },
+          {
+            ...req.body,
+            insumos,
+            ficha_Id: ficha._id,
+            empresa_Id: ficha.empresa_Id,
+            tipoAtencion_Id: tipoAtencion.tipoAtencion_Id,
+            tipoAtencion: tipoAtencion.tipoAtencion,
+            tarifaBase: tipoAtencion.tarifaBase,
+            motivo_Id: motivo.id,
+            motivo: motivo.texto,
+            diagnostico_Id: diagnostico.id,
+            diagnostico: diagnostico.texto,
+            procedimientos,
+            recetas,
+            examenes,
+            cobros,
+            resumenCobro,
+            snapshotClinico,
+            valorTotal: resumenCobro.total,
+            usuarioModifica_id,
+            fechaHora_Modifica: new Date(),
+          },
+          { new: true, session },
+        ).populate(atencionPopulate),
+    );
 
     if (!atencion) {
       return res.status(200).json(
@@ -1067,28 +1254,17 @@ export async function modificarAtencion(req: Request, res: Response) {
       );
     }
 
-    await actualizarStockPorAtencion(
-      atencionActual.insumos,
-      String(atencionActual.empresa_Id),
-      atencionActual._id,
-      access.userId,
-      'Entrada',
-    );
-    await actualizarStockPorAtencion(
-      atencion.insumos,
-      String(atencion.empresa_Id),
-      atencion._id,
-      access.userId,
-      'Salida',
-    );
-
     return res.status(200).json(
       buildResponse({
         data: atencion,
         mensaje: 'Atención actualizada correctamente',
       }),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof InsumoInvalido)
+      return res.status(200).json(buildResponse({ error: true, codigo: 409, mensaje: error.message }));
+    if (error instanceof EntregaRecetaInvalida || error instanceof TipoAtencionInvalido)
+      return res.status(400).json(buildResponse({ error: true, codigo: 400, mensaje: error.message }));
     return res.status(200).json(
       buildResponse({
         error: true,
@@ -1104,7 +1280,7 @@ export async function eliminarAtencion(req: Request, res: Response) {
     const access = await getVeterinaryAccess(req);
     const usuarioModifica_id = req.user?._id || req.user?.id;
     const atencionActual = await Atencion.findById(req.params.id)
-      .select('empresa_Id ficha_Id insumos estado')
+      .select('empresa_Id ficha_Id insumos estado fechaHora_Modifica')
       .lean();
     const ficha = atencionActual
       ? await Ficha.findById(atencionActual.ficha_Id).select('tutor_Id').lean()
@@ -1124,15 +1300,28 @@ export async function eliminarAtencion(req: Request, res: Response) {
         .status(200)
         .json(buildResponse({ error: true, codigo: 404, mensaje: 'Atención no encontrada' }));
     }
-    const atencion = await Atencion.findOneAndUpdate(
-      { _id: req.params.id, empresa_Id: atencionActual.empresa_Id },
-      {
-        estado: 'Borrado',
-        usuarioModifica_id,
-        fechaHora_Modifica: new Date(),
-      },
-      { new: true },
-    ).populate(atencionPopulate);
+    const atencion = await guardarConStock(
+      atencionActual.insumos ?? [],
+      [],
+      String(atencionActual.empresa_Id),
+      atencionActual._id,
+      access.userId,
+      async (session) =>
+        Atencion.findOneAndUpdate(
+          {
+            _id: req.params.id,
+            empresa_Id: atencionActual.empresa_Id,
+            estado: 'Activo',
+            fechaHora_Modifica: atencionActual.fechaHora_Modifica ?? null,
+          },
+          {
+            estado: 'Borrado',
+            usuarioModifica_id,
+            fechaHora_Modifica: new Date(),
+          },
+          { new: true, session },
+        ).populate(atencionPopulate),
+    );
 
     if (!atencion) {
       return res.status(200).json(
@@ -1144,21 +1333,15 @@ export async function eliminarAtencion(req: Request, res: Response) {
       );
     }
 
-    await actualizarStockPorAtencion(
-      atencionActual.insumos,
-      String(atencionActual.empresa_Id),
-      atencionActual._id,
-      access.userId,
-      'Entrada',
-    );
-
     return res.status(200).json(
       buildResponse({
         data: atencion,
         mensaje: 'Atención eliminada correctamente',
       }),
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof InsumoInvalido)
+      return res.status(200).json(buildResponse({ error: true, codigo: 409, mensaje: error.message }));
     return res.status(200).json(
       buildResponse({
         error: true,

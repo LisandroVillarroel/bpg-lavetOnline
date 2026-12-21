@@ -1,4 +1,5 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
+
 import { MenuModel, IMenu, IMenuItem } from './menu.model';
 
 const TIPOS_MENU_VALIDOS = ['Laboratorio', 'Veterinaria', 'Tutor', 'Administración'];

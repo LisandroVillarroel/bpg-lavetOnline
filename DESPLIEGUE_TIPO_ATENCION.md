@@ -57,6 +57,16 @@ Formulario de atencion:
 
 - /veterinaria/atenciones
 
+Configurar la tarifa base (pesos chilenos, 0 si se cobra solo por detalle) en cada
+tipo de atencion. Al seleccionar el tipo, su tarifa se suma una vez y queda guardada
+en la atencion. Editar el catalogo no cambia las tarifas ya aplicadas. Las atenciones
+anteriores sin tarifa base conservan una base de 0.
+
+Usar Tipos de cargo adicional para extras como traslado o recargo nocturno.
+No volver a ingresar como extra un servicio incluido en la tarifa base o en el
+detalle clinico. Los conceptos historicos de consulta, insumo, procedimiento y
+medicamento no se ofrecen al agregar cargos y no se eliminan del historial.
+
 Nota operativa:
 
 - El menu lateral se construye desde MenuItem del usuario/empresa en sesion.

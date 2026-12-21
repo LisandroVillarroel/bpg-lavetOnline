@@ -1,10 +1,10 @@
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 
+import EvolucionHospitalizacion from './evolucion-hospitalizacion.model';
+import Hospitalizacion from './hospitalizacion.model';
+import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
 import Atencion from '../atencion/atencion.model';
 import Ficha from '../ficha/ficha.model';
-import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
-import Hospitalizacion from './hospitalizacion.model';
-import EvolucionHospitalizacion from './evolucion-hospitalizacion.model';
 
 const response = <T>(data: T | null = null, mensaje = 'ok', error = false, codigo = 200) => ({
   error,
