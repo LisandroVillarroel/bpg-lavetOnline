@@ -16,7 +16,7 @@ const EsquemaVacunaSchema = new Schema({
   nombre: { type: String, required: true, trim: true },
   descripcion: { type: String, trim: true },
   dosis: { type: [DosisSchema], required: true },
-  empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
+  empresa_Id: { type: String, required: true, trim: true },
   estado: { type: String, enum: ['Activo', 'Borrado'], default: 'Activo' },
   usuarioCrea_id: { type: Schema.Types.ObjectId, ref: 'Usuario' },
   fechaHora_Crea: { type: Date, default: Date.now },

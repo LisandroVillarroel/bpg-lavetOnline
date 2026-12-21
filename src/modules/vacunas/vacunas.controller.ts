@@ -19,14 +19,15 @@ const buildResponse = <T>(overrides?: Partial<ApiResponse<T>>): ApiResponse<T> =
 export async function getAll(req: Request, res: Response) {
   try {
     const { empresa_Id } = req.query;
+    console.log('empresa_Id:', empresa_Id);
     const filter: Record<string, unknown> = { estado: 'Activo' };
 
     if (typeof empresa_Id === 'string' && empresa_Id) {
       filter.empresa_Id = empresa_Id;
     }
-
+    console.log('filter:', filter);
     const vacunas = await Vacuna.find(filter).sort({ nombre: 1 });
-
+    console.log('vacunas:', vacunas);
     return res.status(200).json(
       buildResponse({
         data: vacunas,
