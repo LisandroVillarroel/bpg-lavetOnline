@@ -3,7 +3,7 @@ import { Types } from 'mongoose';
 
 import ArticuloInventario from './articulo-inventario.model';
 import CategoriaProducto from './categoria-producto.model';
-import InventarioInsumo from './inventario-insumo.model';
+import Inventario from './inventario.model';
 import MovimientoArticulo from './movimiento-articulo.model';
 import MovimientoInventario from './movimiento-inventario.model';
 import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
@@ -27,7 +27,7 @@ export async function listar(req: Request, res: Response) {
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
 
-  const registros = await InventarioInsumo.find({ empresa_Id: empresaId, estado: 'Activo' })
+  const registros = await Inventario.find({ empresa_Id: empresaId, estado: 'Activo' })
     .populate('insumo_Id', 'codigo nombre precio')
     .sort({ stock: 1 });
   return res.status(200).json(response(registros, 'Inventario obtenido correctamente'));
@@ -53,7 +53,7 @@ export async function crear(req: Request, res: Response) {
   if (!access || !insumo)
     return res.status(200).json(response(null, 'Insumo no autorizado', true, 403));
 
-  const registro = await InventarioInsumo.findOneAndUpdate(
+  const registro = await Inventario.findOneAndUpdate(
     { empresa_Id: empresaId, insumo_Id: insumoId },
     {
       ...req.body,
@@ -103,7 +103,7 @@ export async function mover(req: Request, res: Response) {
     estado: 'Activo',
     ...(tipo === 'Salida' ? { stock: { $gte: cantidad } } : {}),
   };
-  const inventario = await InventarioInsumo.findOneAndUpdate(
+  const inventario = await Inventario.findOneAndUpdate(
     filtroInventario,
     {
       $inc: { stock: tipo === 'Entrada' ? cantidad : -cantidad },
@@ -171,6 +171,45 @@ export async function crearCategoria(req: Request, res: Response) {
     usuarioCrea_id: access.userId,
   });
   return res.status(201).json(response(registro, 'Categoría creada correctamente'));
+}
+
+export async function actualizarCategoria(req: Request, res: Response) {
+  const empresaId = String(req.body?.empresa_Id ?? '');
+  const access = await accessCompany(req, empresaId);
+  if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
+
+  const registro = await CategoriaProducto.findOneAndUpdate(
+    { _id: req.params.id, empresa_Id: empresaId, estado: 'Activo' },
+    {
+      nombre: req.body?.nombre,
+      descripcion: req.body?.descripcion,
+      usuarioModifica_id: access.userId,
+      fechaHora_Modifica: new Date(),
+    },
+    { new: true },
+  );
+  if (!registro)
+    return res.status(200).json(response(null, 'Categoría no encontrada', true, 404));
+  return res.status(200).json(response(registro, 'Categoría actualizada correctamente'));
+}
+
+export async function eliminarCategoria(req: Request, res: Response) {
+  const empresaId = String(req.query.empresa_Id ?? '');
+  const access = await accessCompany(req, empresaId);
+  if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
+
+  const registro = await CategoriaProducto.findOneAndUpdate(
+    { _id: req.params.id, empresa_Id: empresaId, estado: 'Activo' },
+    {
+      estado: 'Borrado',
+      usuarioModifica_id: access.userId,
+      fechaHora_Modifica: new Date(),
+    },
+    { new: true },
+  );
+  if (!registro)
+    return res.status(200).json(response(null, 'Categoría no encontrada', true, 404));
+  return res.status(200).json(response(registro, 'Categoría eliminada correctamente'));
 }
 
 export async function listarArticulos(req: Request, res: Response) {

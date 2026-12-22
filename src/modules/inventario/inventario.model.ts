@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-const InventarioInsumoSchema = new Schema({
+const InventarioSchema = new Schema({
   insumo_Id: { type: Schema.Types.ObjectId, ref: 'CatalogoClinico', required: true },
   empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
   stock: { type: Number, required: true, default: 0, min: 0 },
@@ -13,7 +13,7 @@ const InventarioInsumoSchema = new Schema({
   fechaHora_Modifica: { type: Date },
 });
 
-InventarioInsumoSchema.index({ empresa_Id: 1, insumo_Id: 1 }, { unique: true });
-InventarioInsumoSchema.index({ empresa_Id: 1, estado: 1, stock: 1 });
+InventarioSchema.index({ empresa_Id: 1, insumo_Id: 1 }, { unique: true });
+InventarioSchema.index({ empresa_Id: 1, estado: 1, stock: 1 });
 
-export default model('InventarioInsumo', InventarioInsumoSchema);
+export default model('Inventario', InventarioSchema, 'inventarioinsumos');

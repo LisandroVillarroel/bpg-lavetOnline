@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-const TipoCobroSchema = new Schema({
+const CargoAdicionalSchema = new Schema({
   nombre: { type: String, required: true },
   descripcion: { type: String },
   empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
@@ -11,4 +11,4 @@ const TipoCobroSchema = new Schema({
   fechaHora_Modifica: { type: Date },
 });
 
-export default model('TipoCobro', TipoCobroSchema);
+export default model('CargoAdicional', CargoAdicionalSchema, 'cargoadicionals');

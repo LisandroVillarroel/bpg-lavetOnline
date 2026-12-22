@@ -19,6 +19,13 @@ export interface Empresa extends Document {
     telefonoContacto: string;
   };
   tipoEmpresa: 'Laboratorio' | 'Veterinaria' | 'Administración';
+  DatosGlobales?: {
+    ivaPorcentaje?: number;
+    descuentoTopePorcentaje?: number;
+    descuentoTopeMonto?: number;
+    MedioPago?: Array<'efectivo' | 'debito' | 'credito' | 'transferencia'>;
+    Bancos?: string[];
+  };
   MenuItem: MenuItem[];
   estadoEmpresa: 'Activo' | 'Bloqueado';
   usuarioCrea?: string;
@@ -45,6 +52,18 @@ const EmpresaSchema = new Schema<Empresa>({
     type: String,
     enum: ['Laboratorio', 'Veterinaria', 'Administración'],
     required: true,
+  },
+  DatosGlobales: {
+    ivaPorcentaje: { type: Number, min: 0, max: 100 },
+    descuentoTopePorcentaje: { type: Number, min: 0, max: 100 },
+    descuentoTopeMonto: { type: Number, min: 0 },
+    MedioPago: [
+      {
+        type: String,
+        enum: ['efectivo', 'debito', 'credito', 'transferencia'],
+      },
+    ],
+    Bancos: [{ type: String, trim: true }],
   },
   MenuItem: [MenuItemSchema],
   estadoEmpresa: { type: String, enum: ['Activo', 'Bloqueado'], default: 'Activo' },

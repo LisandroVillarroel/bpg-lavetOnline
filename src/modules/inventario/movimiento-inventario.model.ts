@@ -1,7 +1,7 @@
 import { Schema, model } from 'mongoose';
 
 const MovimientoInventarioSchema = new Schema({
-  inventarioInsumo_Id: { type: Schema.Types.ObjectId, ref: 'InventarioInsumo', required: true },
+  inventarioInsumo_Id: { type: Schema.Types.ObjectId, ref: 'Inventario', required: true },
   insumo_Id: { type: Schema.Types.ObjectId, ref: 'CatalogoClinico', required: true },
   empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
   atencion_Id: { type: Schema.Types.ObjectId, ref: 'Atencion' },

@@ -57,6 +57,10 @@ Formulario de atencion:
 
 - /veterinaria/atenciones
 
+Módulo de pagos de atención:
+
+- /veterinaria/pagos-atencion
+
 Configurar la tarifa base (pesos chilenos, 0 si se cobra solo por detalle) en cada
 tipo de atencion. Al seleccionar el tipo, su tarifa se suma una vez y queda guardada
 en la atencion. Editar el catalogo no cambia las tarifas ya aplicadas. Las atenciones
@@ -85,3 +89,40 @@ Incluye requests para:
 - Actualizar menu de empresa
 - Listar tipos de atencion
 - Crear tipo de atencion de prueba
+
+## 7) Inicializar DatosGlobales para pagos
+
+Para una empresa puntual:
+
+- Editar `scripts/seed-datos-globales-empresa-veterinaria.mongosh.js`
+- Reemplazar `REEMPLAZAR_EMPRESA_ID`
+- Ejecutar: `npm run seed:datos-globales:empresa:veterinaria`
+
+Para todas las empresas veterinarias:
+
+- Ejecutar: `npm run seed:datos-globales:veterinaria:all`
+
+Valores por defecto cargados si faltan:
+
+- `DatosGlobales.ivaPorcentaje`: `19`
+- `DatosGlobales.MedioPago`: `efectivo`, `debito`, `credito`, `transferencia`
+- `DatosGlobales.Bancos`:
+  - Banco de Chile
+  - BancoEstado
+  - Banco Santander
+  - BCI
+  - Banco Itaú
+  - Scotiabank
+  - Banco Falabella
+  - Banco Ripley
+  - Banco Consorcio
+  - Banco BICE
+  - Banco Security
+  - Banco Internacional
+  - Mercado Pago
+  - Tenpo
+  - MACHBANK
+  - Copec Pay
+  - Tapp
+  - Los Héroes Prepago
+  - Coopeuch

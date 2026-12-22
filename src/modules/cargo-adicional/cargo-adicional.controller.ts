@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 
-import TipoCobro from './tipo-cobro.model';
+import CargoAdicional from './cargo-adicional.model';
 
 type ApiResponse<T> = {
   error: boolean;
@@ -26,11 +26,11 @@ export async function getAll(req: Request, res: Response) {
       filter.empresa_Id = empresa_Id;
     }
 
-    const tiposCobro = await TipoCobro.find(filter).sort({ nombre: 1 });
+    const cargosAdicionales = await CargoAdicional.find(filter).sort({ nombre: 1 });
 
     return res.status(200).json(
       buildResponse({
-        data: tiposCobro,
+        data: cargosAdicionales,
         mensaje: 'Tipos de cobro obtenidos correctamente',
       }),
     );
@@ -47,9 +47,9 @@ export async function getAll(req: Request, res: Response) {
 
 export async function getById(req: Request, res: Response) {
   try {
-    const tipoCobro = await TipoCobro.findById(req.params.id);
+    const cargoAdicional = await CargoAdicional.findById(req.params.id);
 
-    if (!tipoCobro || tipoCobro.estado === 'Borrado') {
+    if (!cargoAdicional || cargoAdicional.estado === 'Borrado') {
       return res.status(200).json(
         buildResponse({
           error: true,
@@ -61,7 +61,7 @@ export async function getById(req: Request, res: Response) {
 
     return res.status(200).json(
       buildResponse({
-        data: tipoCobro,
+        data: cargoAdicional,
         mensaje: 'Tipo de cobro encontrado',
       }),
     );
@@ -78,17 +78,17 @@ export async function getById(req: Request, res: Response) {
 
 export async function create(req: Request, res: Response) {
   try {
-    const tipoCobro = new TipoCobro({
+    const cargoAdicional = new CargoAdicional({
       ...req.body,
       estado: 'Activo',
       fechaHora_Crea: new Date(),
     });
 
-    await tipoCobro.save();
+    await cargoAdicional.save();
 
     return res.status(200).json(
       buildResponse({
-        data: tipoCobro,
+        data: cargoAdicional,
         mensaje: 'Tipo de cobro creado correctamente',
       }),
     );
@@ -106,7 +106,7 @@ export async function create(req: Request, res: Response) {
 export async function update(req: Request, res: Response) {
   try {
     const usuarioModifica_id = req.user?._id || req.user?.id;
-    const tipoCobro = await TipoCobro.findByIdAndUpdate(
+    const cargoAdicional = await CargoAdicional.findByIdAndUpdate(
       req.params.id,
       {
         ...req.body,
@@ -116,7 +116,7 @@ export async function update(req: Request, res: Response) {
       { new: true },
     );
 
-    if (!tipoCobro) {
+    if (!cargoAdicional) {
       return res.status(200).json(
         buildResponse({
           error: true,
@@ -128,7 +128,7 @@ export async function update(req: Request, res: Response) {
 
     return res.status(200).json(
       buildResponse({
-        data: tipoCobro,
+        data: cargoAdicional,
         mensaje: 'Tipo de cobro actualizado correctamente',
       }),
     );
@@ -146,7 +146,7 @@ export async function update(req: Request, res: Response) {
 export async function remove(req: Request, res: Response) {
   try {
     const usuarioModifica_id = req.user?._id || req.user?.id;
-    const tipoCobro = await TipoCobro.findByIdAndUpdate(
+    const cargoAdicional = await CargoAdicional.findByIdAndUpdate(
       req.params.id,
       {
         estado: 'Borrado',
@@ -156,7 +156,7 @@ export async function remove(req: Request, res: Response) {
       { new: true },
     );
 
-    if (!tipoCobro) {
+    if (!cargoAdicional) {
       return res.status(200).json(
         buildResponse({
           error: true,
@@ -168,7 +168,7 @@ export async function remove(req: Request, res: Response) {
 
     return res.status(200).json(
       buildResponse({
-        data: tipoCobro,
+        data: cargoAdicional,
         mensaje: 'Tipo de cobro eliminado correctamente',
       }),
     );

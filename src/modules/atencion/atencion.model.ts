@@ -66,7 +66,7 @@ const RecetaAtencionSchema = new Schema(
 
 const CobroAtencionSchema = new Schema(
   {
-    tipoCobro_Id: { type: Schema.Types.ObjectId, ref: 'TipoCobro' },
+    tipoCobro_Id: { type: Schema.Types.ObjectId, ref: 'CargoAdicional' },
     tipo: { type: String, default: 'Servicio' },
     descripcion: { type: String },
     cantidad: { type: Number, default: 1 },
@@ -89,6 +89,38 @@ const ResumenCobroSchema = new Schema(
       enum: ['Pendiente', 'Parcial', 'Pagado'],
       default: 'Pendiente',
     },
+  },
+  { _id: false },
+);
+
+const PagoAtencionSchema = new Schema(
+  {
+    fechaPago: { type: Date, default: Date.now },
+    medioPago: {
+      type: String,
+      enum: ['efectivo', 'debito', 'credito', 'transferencia'],
+      required: true,
+    },
+    numeroDocumento: { type: String, trim: true },
+    descuentoTipo: {
+      type: String,
+      enum: ['ninguno', 'porcentaje', 'monto'],
+      default: 'ninguno',
+    },
+    descuentoValor: { type: Number, min: 0, default: 0 },
+    descuentoMonto: { type: Number, min: 0, default: 0 },
+    subtotalConIva: { type: Number, min: 0, default: 0 },
+    totalPagado: { type: Number, min: 0, required: true },
+    ivaPorcentaje: { type: Number, min: 0, required: true },
+    neto: { type: Number, min: 0, required: true },
+    ivaMonto: { type: Number, min: 0, required: true },
+    datosTransaccionales: {
+      autorizacion: { type: String, trim: true },
+      referencia: { type: String, trim: true },
+      banco: { type: String, trim: true },
+      comprobante: { type: String, trim: true },
+    },
+    usuarioCrea_id: { type: Schema.Types.ObjectId, ref: 'usuarios' },
   },
   { _id: false },
 );
@@ -134,6 +166,7 @@ const AtencionSchema = new Schema({
   recetas: [RecetaAtencionSchema],
   cobros: [CobroAtencionSchema],
   resumenCobro: { type: ResumenCobroSchema, default: () => ({}) },
+  pagos: { type: [PagoAtencionSchema], default: [] },
   snapshotClinico: { type: SnapshotClinicoSchema },
   estado: { type: String, enum: ['Activo', 'Borrado'], default: 'Activo' },
   usuarioCrea_id: { type: Schema.Types.ObjectId, ref: 'usuarios' },

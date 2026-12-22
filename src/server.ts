@@ -9,6 +9,7 @@ import clienteRoutes from './modules/administracion/cliente/cliente.routes';
 import atencionRoutes from './modules/atencion/atencion.routes';
 import { authenticateToken } from './modules/auth/auth.middleware';
 import authRoutes from './modules/auth/auth.routes';
+import cargoAdicionalRoutes from './modules/cargo-adicional/cargo-adicional.routes';
 import catalogoClinicoRoutes from './modules/catalogo-clinico/catalogo-clinico.routes';
 import categoriaRoutes from './modules/categoria/categoria.routes';
 import empresaRoutes from './modules/empresa/empresa.routes';
@@ -26,7 +27,6 @@ import regionComunaRoutes from './modules/region-comuna/region-comuna.routes';
 import rolVeterinarioRoutes from './modules/rol-veterinario/rol-veterinario.routes';
 import tipoAtencionRoutes from './modules/tipo-atencion/tipo-atencion.routes';
 import tipoCatalogoClinicoRoutes from './modules/tipo-catalogo-clinico/tipo-catalogo-clinico.routes';
-import tipoCobroRoutes from './modules/tipo-cobro/tipo-cobro.routes';
 import tipoVeterinarioRoutes from './modules/tipo-veterinario/tipo-veterinario.routes';
 import tipoVeterinarioNuevoRoutes from './modules/tipo-veterinarios/tipo-veterinarios.routes';
 import tutorRoutes from './modules/tutor/tutor.routes';
@@ -126,8 +126,9 @@ app.use('/api/vacunas', authenticateToken, vacunasRoutes);
 // Rutas de esquemas de vacunas
 app.use('/api/esquema-vacunas', authenticateToken, esquemaVacunasRoutes);
 
-// Rutas de tipo de cobro
-app.use('/api/tipo-cobro', authenticateToken, tipoCobroRoutes);
+// Rutas de cargos adicionales
+app.use('/api/cargo-adicional', authenticateToken, cargoAdicionalRoutes);
+app.use('/api/tipo-cobro', authenticateToken, cargoAdicionalRoutes);
 
 // Rutas de tipo de atención
 app.use('/api/tipo-atencion', authenticateToken, tipoAtencionRoutes);

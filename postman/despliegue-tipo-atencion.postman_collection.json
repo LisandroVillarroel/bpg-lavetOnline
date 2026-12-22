@@ -1,4 +1,4 @@
-{
+﻿{
   "info": {
     "_postman_id": "f8b1b3f4-2d47-4cf6-a2ce-ec292cfa0f2d",
     "name": "Lavet Despliegue Tipo Atencion",
@@ -22,7 +22,7 @@
           "host": ["{{baseUrl}}"],
           "path": ["api", "menu", "id", "{{menuIdVeterinaria}}"]
         },
-        "description": "Verifica si existen los items procedimiento, medicamento, tipo-cobro y tipo-atencion dentro de mantenedores."
+        "description": "Verifica si existen los items procedimiento, medicamento, cargo-adicional y tipo-atencion dentro de mantenedores."
       },
       "response": []
     },
@@ -106,3 +106,4 @@
     }
   ]
 }
+

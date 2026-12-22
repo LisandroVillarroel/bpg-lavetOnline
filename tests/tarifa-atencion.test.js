@@ -7,7 +7,7 @@ const Ficha = require('../src/modules/ficha/ficha.model').default;
 const Tipo = require('../src/modules/tipo-atencion/tipo-atencion.model').default;
 const { crearAtencion, modificarAtencion } = require('../src/modules/atencion/atencion.controller');
 
-test('cobra la tarifa del catálogo una vez y conserva la histórica al editar', async (t) => {
+test('cobra la tarifa vigente del catálogo al editar', async (t) => {
   const id = new Types.ObjectId();
   const otro = new Types.ObjectId();
   let tarifa = 15000;
@@ -36,8 +36,8 @@ test('cobra la tarifa del catálogo una vez y conserva la histórica al editar',
   });
   assert.equal((await ejecutar(crearAtencion, id)).valorTotal, 21500);
   tarifa = 25000;
-  assert.equal((await ejecutar(modificarAtencion, id)).valorTotal, 21500);
+  assert.equal((await ejecutar(modificarAtencion, id)).valorTotal, 31500);
   assert.equal((await ejecutar(modificarAtencion, otro)).valorTotal, 31500);
   guardada.tarifaBase = undefined;
-  assert.equal((await ejecutar(modificarAtencion, id)).valorTotal, 6500);
+  assert.equal((await ejecutar(modificarAtencion, id)).valorTotal, 31500);
 });

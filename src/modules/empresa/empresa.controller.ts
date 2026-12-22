@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 import Empresa from './empresa.model';
 import type { MenuItem } from '../../shared/modulo/menu-item.interface';
 import Atencion from '../atencion/atencion.model';
+import TipoCobro from '../cargo-adicional/cargo-adicional.model';
 import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
 import Categoria from '../categoria/categoria.model';
 import Especie from '../especie/especie.model';
@@ -14,7 +15,7 @@ import EvolucionHospitalizacion from '../hospitalizacion/evolucion-hospitalizaci
 import Hospitalizacion from '../hospitalizacion/hospitalizacion.model';
 import ArticuloInventario from '../inventario/articulo-inventario.model';
 import CategoriaProducto from '../inventario/categoria-producto.model';
-import InventarioInsumo from '../inventario/inventario-insumo.model';
+import Inventario from '../inventario/inventario.model';
 import MovimientoArticulo from '../inventario/movimiento-articulo.model';
 import MovimientoInventario from '../inventario/movimiento-inventario.model';
 import Medicamento from '../medicamento/medicamento.model';
@@ -23,7 +24,6 @@ import Raza from '../raza/raza.model';
 import RolVeterinario from '../rol-veterinario/rol-veterinario.model';
 import TipoAtencion from '../tipo-atencion/tipo-atencion.model';
 import TipoCatalogoClinico from '../tipo-catalogo-clinico/tipo-catalogo-clinico.model';
-import TipoCobro from '../tipo-cobro/tipo-cobro.model';
 import TipoVeterinario from '../tipo-veterinario/tipo-veterinario.model';
 import { UserModel } from '../user/user.model';
 import Vacuna from '../vacunas/vacunas.model';
@@ -1253,7 +1253,7 @@ export async function vaciarDatosEmpresa(req: Request, res: Response) {
       const ids = { $in: [empresaId, empresaId.toHexString()] };
       const modelos = [
         EvolucionHospitalizacion, Hospitalizacion, MovimientoArticulo, MovimientoInventario,
-        Atencion, Ficha, InventarioInsumo, ArticuloInventario, CategoriaProducto,
+        Atencion, Ficha, Inventario, ArticuloInventario, CategoriaProducto,
         EsquemaVacunas, Vacuna, CatalogoClinico, TipoCatalogoClinico, TipoCobro,
         TipoAtencion, Procedimiento, Medicamento, Examen, Categoria, Raza, Especie,
       ];

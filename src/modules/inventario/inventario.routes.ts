@@ -11,6 +11,8 @@ router.get('/movimientos', inventarioCtrl.movimientos);
 
 router.get('/categorias', inventarioCtrl.listarCategorias);
 router.post('/categorias', inventarioCtrl.crearCategoria);
+router.put('/categorias/:id', inventarioCtrl.actualizarCategoria);
+router.delete('/categorias/:id', inventarioCtrl.eliminarCategoria);
 
 router.get('/articulos', inventarioCtrl.listarArticulos);
 router.post('/articulos', inventarioCtrl.crearArticulo);

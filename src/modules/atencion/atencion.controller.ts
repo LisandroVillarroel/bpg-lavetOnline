@@ -4,17 +4,19 @@ import { Types } from 'mongoose';
 
 import Atencion from './atencion.model';
 import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
+import TipoCobro from '../cargo-adicional/cargo-adicional.model';
 import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
+import Empresa from '../empresa/empresa.model';
 import Examen from '../examen/examen.model';
 import Ficha from '../ficha/ficha.model';
 import ArticuloInventario from '../inventario/articulo-inventario.model';
-import InventarioInsumo from '../inventario/inventario-insumo.model';
+import CategoriaProducto from '../inventario/categoria-producto.model';
+import Inventario from '../inventario/inventario.model';
 import MovimientoArticulo from '../inventario/movimiento-articulo.model';
 import MovimientoInventario from '../inventario/movimiento-inventario.model';
 import Medicamento from '../medicamento/medicamento.model';
 import Procedimiento from '../procedimiento/procedimiento.model';
 import TipoAtencion from '../tipo-atencion/tipo-atencion.model';
-import TipoCobro from '../tipo-cobro/tipo-cobro.model';
 import { UserModel } from '../user/user.model';
 
 const buildResponse = <T>(
@@ -99,6 +101,19 @@ type TipoAtencionPayload = {
   tipoAtencion?: string;
 };
 
+type RegistrarPagoPayload = {
+  medioPago?: string;
+  numeroDocumento?: string;
+  descuentoTipo?: 'ninguno' | 'porcentaje' | 'monto';
+  descuentoValor?: number;
+  datosTransaccionales?: {
+    autorizacion?: string;
+    referencia?: string;
+    banco?: string;
+    comprobante?: string;
+  };
+};
+
 const roundMoney = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 const toNumber = (value: unknown, fallback = 0): number => {
@@ -117,6 +132,25 @@ const toPositiveOrDefault = (value: unknown, fallback = 1): number => {
 };
 
 const normalizeString = (value: unknown): string => String(value ?? '').trim();
+const mediosPagoBase = ['efectivo', 'debito', 'credito', 'transferencia'] as const;
+const mediosPagoConDocumento = new Set(['debito', 'credito', 'transferencia']);
+const numeroDocumentoPattern = /^[A-Za-z0-9_/-]{6,30}$/;
+
+const normalizePaymentToken = (value: unknown): string =>
+  normalizeString(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+const normalizeLooseText = (value: unknown): string =>
+  normalizeString(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, ' ');
+
+const cleanOptionalText = (value: unknown): string | undefined => {
+  const cleaned = normalizeString(value);
+  return cleaned ? cleaned : undefined;
+};
 
 class InsumoInvalido extends Error {}
 
@@ -139,10 +173,24 @@ async function prepararInsumos(
   if (ids.some((id) => !Types.ObjectId.isValid(id))) {
     throw new InsumoInvalido('Selecciona un artículo válido de Inventario.');
   }
+  const categorias = await CategoriaProducto.find({ empresa_Id: empresaId, estado: 'Activo' })
+    .select('_id nombre')
+    .lean();
+  const categoriaInsumosIds = new Set(
+    categorias
+      .filter((categoria) => /^(insumo|insumos)$/.test(normalizePaymentToken(categoria.nombre)))
+      .map((categoria) => String(categoria._id)),
+  );
+  if (!categoriaInsumosIds.size) {
+    throw new InsumoInvalido(
+      'No existe una categoría "Insumos" activa en Inventario. Configura la categoría antes de registrar atención.',
+    );
+  }
   const articulos = ids.length
     ? await ArticuloInventario.find({
         _id: { $in: ids },
         empresa_Id: empresaId,
+        categoriaProducto_Id: { $in: Array.from(categoriaInsumosIds) },
         estado: 'Activo',
       }).lean()
     : [];
@@ -163,7 +211,9 @@ async function prepararInsumos(
     }
     const articulo = articulos.find((a) => String(a._id) === id);
     if (!articulo)
-      throw new InsumoInvalido('El insumo no está activo en Inventario. Vuelve a seleccionarlo.');
+      throw new InsumoInvalido(
+        'El insumo debe estar activo en Inventario y asociado a la categoría Insumos. Vuelve a seleccionarlo.',
+      );
     const anterior = anteriores.find((prev) => String(prev.articuloInventario_Id) === id);
     return {
       articuloInventario_Id: articulo._id,
@@ -295,7 +345,7 @@ async function devolverInsumoHistorico(
   usuarioId: string,
   session: ClientSession,
 ) {
-  const inventario = await InventarioInsumo.findOneAndUpdate(
+  const inventario = await Inventario.findOneAndUpdate(
     { empresa_Id: empresaId, insumo_Id: insumoId, estado: 'Activo' },
     {
       $inc: { stock: cantidad },
@@ -1164,17 +1214,13 @@ export async function modificarAtencion(req: Request, res: Response) {
       req.body?.procedimientos,
       String(ficha.empresa_Id),
     );
-    const tipoId = normalizeString(req.body?.tipoAtencion_Id);
-    const mismoTipo = tipoId
-      ? tipoId === String(atencionActual.tipoAtencion_Id ?? '')
-      : normalizeString(req.body?.tipoAtencion) === atencionActual.tipoAtencion;
-    const tipoAtencion = mismoTipo
-      ? {
-          tipoAtencion_Id: atencionActual.tipoAtencion_Id,
-          tipoAtencion: atencionActual.tipoAtencion,
-          tarifaBase: atencionActual.tarifaBase ?? 0,
-        }
-      : await construirTipoAtencion(req.body, String(ficha.empresa_Id));
+    const tipoAtencion = await construirTipoAtencion(
+      {
+        tipoAtencion_Id: req.body?.tipoAtencion_Id ?? atencionActual.tipoAtencion_Id,
+        tipoAtencion: req.body?.tipoAtencion ?? atencionActual.tipoAtencion,
+      },
+      String(ficha.empresa_Id),
+    );
     const motivo = await construirCampoClinico(
       req.body?.motivo_Id,
       req.body?.motivo,
@@ -1270,6 +1316,251 @@ export async function modificarAtencion(req: Request, res: Response) {
         error: true,
         codigo: 500,
         mensaje: 'Error al actualizar atención',
+      }),
+    );
+  }
+}
+
+export async function registrarPagoAtencion(req: Request, res: Response) {
+  try {
+    const access = await getVeterinaryAccess(req);
+    const usuarioId = req.user?._id || req.user?.id;
+    const atencion = await Atencion.findById(req.params.id);
+    if (!access || !atencion) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 404,
+          mensaje: 'Atención no encontrada',
+        }),
+      );
+    }
+
+    const ficha = await Ficha.findById(atencion.ficha_Id).select('empresa_Id tutor_Id estado').lean();
+    if (
+      !ficha ||
+      ficha.estado === 'Borrado' ||
+      !isAllowedCompany(access, String(ficha.empresa_Id)) ||
+      (access.esTutor && String(ficha.tutor_Id) !== access.userId)
+    ) {
+      return res
+        .status(200)
+        .json(buildResponse({ error: true, codigo: 403, mensaje: 'Atención no autorizada' }));
+    }
+
+    if (atencion.estado === 'Borrado') {
+      return res
+        .status(200)
+        .json(buildResponse({ error: true, codigo: 404, mensaje: 'Atención no encontrada' }));
+    }
+
+    const empresa = await Empresa.findById(ficha.empresa_Id)
+      .select('DatosGlobales.ivaPorcentaje DatosGlobales.descuentoTopePorcentaje DatosGlobales.descuentoTopeMonto DatosGlobales.MedioPago DatosGlobales.Bancos')
+      .lean();
+    const ivaPorcentaje = toPositive(empresa?.DatosGlobales?.ivaPorcentaje, -1);
+    if (ivaPorcentaje < 0 || ivaPorcentaje > 100) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 409,
+          mensaje: 'La empresa no tiene configurado un IVA válido en DatosGlobales.',
+        }),
+      );
+    }
+
+    const payload = (req.body ?? {}) as RegistrarPagoPayload;
+    const medioPago = normalizePaymentToken(payload.medioPago);
+    const mediosConfigurados = (empresa?.DatosGlobales?.MedioPago ?? []).map(normalizePaymentToken);
+    const bancosConfigurados = (empresa?.DatosGlobales?.Bancos ?? [])
+      .map((item) => normalizeString(item))
+      .filter(Boolean);
+    const mediosPermitidos = new Set(
+      (mediosConfigurados.length ? mediosConfigurados : [...mediosPagoBase]).filter((medio) =>
+        mediosPagoBase.includes(medio as (typeof mediosPagoBase)[number]),
+      ),
+    );
+
+    if (!mediosPermitidos.has(medioPago)) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: 'El medio de pago no está habilitado para la empresa.',
+        }),
+      );
+    }
+
+    const numeroDocumento = normalizeString(payload.numeroDocumento);
+    if (mediosPagoConDocumento.has(medioPago)) {
+      if (!numeroDocumentoPattern.test(numeroDocumento)) {
+        return res.status(200).json(
+          buildResponse({
+            error: true,
+            codigo: 400,
+            mensaje:
+              'El N° de documento es obligatorio para débito, crédito y transferencia (6-30; A-Z, 0-9, -, _, /).',
+          }),
+        );
+      }
+    }
+    const bancoIngresado = cleanOptionalText(payload.datosTransaccionales?.banco);
+    if (medioPago !== 'efectivo' && bancosConfigurados.length > 0) {
+      if (!bancoIngresado) {
+        return res.status(200).json(
+          buildResponse({
+            error: true,
+            codigo: 400,
+            mensaje: 'Debe seleccionar un banco para el medio de pago indicado.',
+          }),
+        );
+      }
+
+      const bancoValido = bancosConfigurados.some(
+        (banco) => normalizeLooseText(banco) === normalizeLooseText(bancoIngresado),
+      );
+      if (!bancoValido) {
+        return res.status(200).json(
+          buildResponse({
+            error: true,
+            codigo: 400,
+            mensaje: 'El banco seleccionado no está habilitado para la empresa.',
+          }),
+        );
+      }
+    }
+
+    const total = roundMoney(
+      toPositive(atencion.resumenCobro?.total, toPositive(atencion.valorTotal, 0)),
+    );
+    const pagadoActual = roundMoney(toPositive(atencion.resumenCobro?.pagado, 0));
+    const saldoActual = roundMoney(Math.max(0, total - pagadoActual));
+    if (saldoActual <= 0) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 409,
+          mensaje: 'La atención ya se encuentra pagada.',
+        }),
+      );
+    }
+
+    const descuentoTipo = payload.descuentoTipo ?? 'ninguno';
+    const descuentoValor = toPositive(payload.descuentoValor, 0);
+    let descuentoMonto = 0;
+    if (descuentoTipo === 'porcentaje') {
+      if (descuentoValor > 100) {
+        return res.status(200).json(
+          buildResponse({
+            error: true,
+            codigo: 400,
+            mensaje: 'El descuento en porcentaje no puede ser mayor a 100.',
+          }),
+        );
+      }
+      descuentoMonto = roundMoney((saldoActual * descuentoValor) / 100);
+      const topePorcentaje = toPositive(empresa?.DatosGlobales?.descuentoTopePorcentaje, 0);
+      if (topePorcentaje > 0 && descuentoValor > topePorcentaje) {
+        return res.status(200).json(
+          buildResponse({
+            error: true,
+            codigo: 400,
+            mensaje: `El descuento excede el tope permitido de ${topePorcentaje}%.`,
+          }),
+        );
+      }
+    } else if (descuentoTipo === 'monto') {
+      descuentoMonto = roundMoney(descuentoValor);
+      const topeMonto = toPositive(empresa?.DatosGlobales?.descuentoTopeMonto, 0);
+      if (topeMonto > 0 && descuentoMonto > topeMonto) {
+        return res.status(200).json(
+          buildResponse({
+            error: true,
+            codigo: 400,
+            mensaje: `El descuento excede el tope permitido de ${topeMonto}.`,
+          }),
+        );
+      }
+    } else if (descuentoTipo !== 'ninguno') {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: 'Tipo de descuento inválido.',
+        }),
+      );
+    }
+
+    if (descuentoMonto > saldoActual) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: 'El descuento no puede ser mayor al saldo pendiente.',
+        }),
+      );
+    }
+
+    const totalPagado = roundMoney(Math.max(0, saldoActual - descuentoMonto));
+    const neto = ivaPorcentaje > 0
+      ? roundMoney(totalPagado / (1 + ivaPorcentaje / 100))
+      : totalPagado;
+    const ivaMonto = roundMoney(Math.max(0, totalPagado - neto));
+
+    if (!atencion.pagos) {
+      atencion.set('pagos', []);
+    }
+    const usuarioCreaId = usuarioId && Types.ObjectId.isValid(String(usuarioId))
+      ? new Types.ObjectId(String(usuarioId))
+      : undefined;
+    atencion.pagos.push({
+      fechaPago: new Date(),
+      medioPago,
+      ...(numeroDocumento ? { numeroDocumento } : {}),
+      descuentoTipo,
+      descuentoValor: roundMoney(descuentoValor),
+      descuentoMonto,
+      subtotalConIva: saldoActual,
+      totalPagado,
+      ivaPorcentaje: roundMoney(ivaPorcentaje),
+      neto,
+      ivaMonto,
+      datosTransaccionales: {
+        autorizacion: cleanOptionalText(payload.datosTransaccionales?.autorizacion),
+        referencia: cleanOptionalText(payload.datosTransaccionales?.referencia),
+        banco: bancoIngresado,
+        comprobante: cleanOptionalText(payload.datosTransaccionales?.comprobante),
+      },
+      usuarioCrea_id: usuarioCreaId,
+    });
+
+    const pagado = roundMoney(pagadoActual + totalPagado);
+    const saldo = roundMoney(Math.max(0, total - pagado));
+    atencion.resumenCobro = {
+      ...atencion.resumenCobro,
+      subtotal: roundMoney(toPositive(atencion.resumenCobro?.subtotal, total)),
+      descuentoTotal: roundMoney(toPositive(atencion.resumenCobro?.descuentoTotal, 0) + descuentoMonto),
+      total,
+      pagado,
+      saldo,
+      estadoCobro: saldo <= 0 ? 'Pagado' : pagado > 0 ? 'Parcial' : 'Pendiente',
+    };
+    atencion.usuarioModifica_id = usuarioCreaId;
+    atencion.fechaHora_Modifica = new Date();
+    await atencion.save();
+    await atencion.populate(atencionPopulate);
+
+    return res.status(200).json(
+      buildResponse({
+        data: atencion,
+        mensaje: 'Pago registrado correctamente',
+      }),
+    );
+  } catch {
+    return res.status(200).json(
+      buildResponse({
+        error: true,
+        codigo: 500,
+        mensaje: 'Error al registrar pago de la atención',
       }),
     );
   }

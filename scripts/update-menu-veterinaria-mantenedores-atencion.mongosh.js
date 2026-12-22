@@ -4,7 +4,7 @@ const rutaPadre = 'mantenedores';
 const itemsRequeridos = [
   { despliegaNombre: 'Procedimientos', iconoNombre: 'healing', route: 'procedimiento' },
   { despliegaNombre: 'Medicamentos', iconoNombre: 'medication', route: 'medicamento' },
-  { despliegaNombre: 'Tipos de cargo adicional', iconoNombre: 'payments', route: 'tipo-cobro' },
+  { despliegaNombre: 'Tipos de cargo adicional', iconoNombre: 'payments', route: 'cargo-adicional' },
   { despliegaNombre: 'Tipos de Atención', iconoNombre: 'medical_services', route: 'tipo-atencion' },
   { despliegaNombre: 'Catálogo Clínico', iconoNombre: 'library_books', route: 'catalogo-clinico' },
   {
@@ -18,6 +18,11 @@ const itemsRequeridos = [
     route: '../veterinaria/hospitalizaciones',
   },
   { despliegaNombre: 'Inventario', iconoNombre: 'inventory_2', route: '../veterinaria/inventario' },
+  {
+    despliegaNombre: 'Pagos de atención',
+    iconoNombre: 'payments',
+    route: '../veterinaria/pagos-atencion',
+  },
   {
     despliegaNombre: 'Próximas Vacunas',
     iconoNombre: 'event_available',
