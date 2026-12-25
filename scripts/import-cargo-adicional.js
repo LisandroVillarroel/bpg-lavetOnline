@@ -26,26 +26,26 @@ if (!ObjectId.isValid(empresaId) || !ObjectId.isValid(usuarioId)) {
 const empresaOId = new ObjectId(empresaId);
 const usuarioOId = new ObjectId(usuarioId);
 
-const csvFilePath = path.join(__dirname, 'tipo-cobro.csv');
+const csvFilePath = path.join(__dirname, 'cargo-adicional.csv');
 
 let totalRecords = 0;
 let successRecords = 0;
 let errorRecords = 0;
 const errors = [];
 
-async function importTiposCobro() {
+async function importCargosAdicionales() {
   const client = new MongoClient(MONGO_URI);
   
   try {
     console.log('\n╔════════════════════════════════════════════╗');
-    console.log('║  📊 Importando Tipos de Cobro a MongoDB   ║');
+    console.log('║  📊 Importando Cargos Adicionales         ║');
     console.log('╚════════════════════════════════════════════╝\n');
 
     await client.connect();
     console.log('✅ Conectado a MongoDB Atlas');
 
     const db = client.db(MONGO_DB);
-    const collection = db.collection('tiposCobro');
+    const collection = db.collection('cargoadicionals');
 
     // Read CSV and import
     const records = [];
@@ -120,4 +120,4 @@ async function importTiposCobro() {
   }
 }
 
-importTiposCobro();
+importCargosAdicionales();

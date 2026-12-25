@@ -7,26 +7,26 @@ const MONGO_DB = process.env.MONGO_DB || "lavetOnline";
 
 const MONGO_URI = `mongodb+srv://${MONGO_USER}:${MONGO_PASS}@${MONGO_HOST}/${MONGO_DB}?retryWrites=true&w=majority`;
 
-async function verificarTiposCobro() {
+async function verificarCargosAdicionales() {
   const client = new MongoClient(MONGO_URI);
   
   try {
     await client.connect();
     
     const db = client.db(MONGO_DB);
-    const collection = db.collection("tiposCobro");
+    const collection = db.collection("cargoadicionals");
     
     const count = await collection.countDocuments();
     const datos = await collection.find({}).toArray();
     
     console.log("\n╔════════════════════════════════════════════════════════════════╗");
-    console.log("║         ✅ VERIFICACIÓN DE TIPOS DE COBRO EN BD               ║");
+    console.log("║      ✅ VERIFICACIÓN DE CARGOS ADICIONALES EN BD              ║");
     console.log("╚════════════════════════════════════════════════════════════════╝\n");
     
     console.log(`📊 Total de registros: ${count}\n`);
     
     if (count > 0) {
-      console.log("📋 TIPOS DE COBRO DISPONIBLES:\n");
+      console.log("📋 CARGOS ADICIONALES DISPONIBLES:\n");
       
       datos.forEach((item, index) => {
         console.log(`${(index + 1).toString().padStart(2, " ")}. ${item.nombre}`);
@@ -39,7 +39,7 @@ async function verificarTiposCobro() {
       console.log(`✅ Total confirmado en BD: ${count} registros`);
       console.log("═════════════════════════════════════════════════════════════════\n");
     } else {
-      console.log("⚠️  No hay registros de Tipos de Cobro en la BD\n");
+      console.log("⚠️  No hay registros de cargos adicionales en la BD\n");
     }
     
   } catch (error) {
@@ -49,4 +49,4 @@ async function verificarTiposCobro() {
   }
 }
 
-verificarTiposCobro();
+verificarCargosAdicionales();

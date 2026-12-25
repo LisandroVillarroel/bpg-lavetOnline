@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 import Empresa from './empresa.model';
 import type { MenuItem } from '../../shared/modulo/menu-item.interface';
 import Atencion from '../atencion/atencion.model';
-import TipoCobro from '../cargo-adicional/cargo-adicional.model';
+import CargoAdicional from '../cargo-adicional/cargo-adicional.model';
 import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
 import Categoria from '../categoria/categoria.model';
 import Especie from '../especie/especie.model';
@@ -47,7 +47,7 @@ export type TablaClonableEmpresa =
   | 'tiposAtencion'
   | 'tiposCatalogoClinico'
   | 'catalogosClinicos'
-  | 'tiposCobro'
+  | 'cargosAdicionales'
   | 'vacunas'
   | 'esquemasVacunas';
 
@@ -63,7 +63,7 @@ const TABLAS_CLONABLES_VALIDAS = new Set<TablaClonableEmpresa>([
   'tiposAtencion',
   'tiposCatalogoClinico',
   'catalogosClinicos',
-  'tiposCobro',
+  'cargosAdicionales',
   'vacunas',
   'esquemasVacunas',
 ]);
@@ -153,7 +153,7 @@ const consultarEstadoTablas = async (
     tiposAtencion,
     tiposCatalogoClinico,
     catalogosClinicos,
-    tiposCobro,
+    cargosAdicionales,
     vacunas,
     esquemasVacunas,
   ] = await Promise.all([
@@ -174,7 +174,7 @@ const consultarEstadoTablas = async (
     TipoAtencion.exists({ empresa_Id: empresaId, estado: 'Activo' }),
     TipoCatalogoClinico.exists({ empresa_Id: empresaId, estado: 'Activo' }),
     CatalogoClinico.exists({ empresa_Id: empresaId, estado: 'Activo' }),
-    TipoCobro.exists({ empresa_Id: empresaId, estado: 'Activo' }),
+    CargoAdicional.exists({ empresa_Id: empresaId, estado: 'Activo' }),
     Vacuna.exists({ empresa_Id: empresaId, estado: 'Activo' }),
     EsquemaVacunas.exists({ empresa_Id: empresaId, estado: 'Activo' }),
   ]);
@@ -191,7 +191,7 @@ const consultarEstadoTablas = async (
     tiposAtencion: Boolean(tiposAtencion),
     tiposCatalogoClinico: Boolean(tiposCatalogoClinico),
     catalogosClinicos: Boolean(catalogosClinicos),
-    tiposCobro: Boolean(tiposCobro),
+    cargosAdicionales: Boolean(cargosAdicionales),
     vacunas: Boolean(vacunas),
     esquemasVacunas: Boolean(esquemasVacunas),
   };
@@ -211,7 +211,7 @@ const rollbackClonedData = async (params: {
   tipoAtencionIds: string[];
   tipoCatalogoClinicoIds: string[];
   catalogoClinicoIds: string[];
-  tipoCobroIds: string[];
+  cargoAdicionalIds: string[];
   vacunaIds: string[];
   esquemasVacunasIds: string[];
 }) => {
@@ -229,7 +229,7 @@ const rollbackClonedData = async (params: {
     tipoAtencionIds,
     tipoCatalogoClinicoIds,
     catalogoClinicoIds,
-    tipoCobroIds,
+    cargoAdicionalIds,
     vacunaIds,
     esquemasVacunasIds,
   } = params;
@@ -260,7 +260,9 @@ const rollbackClonedData = async (params: {
     tipoCatalogoClinicoIds.length
       ? TipoCatalogoClinico.deleteMany({ _id: { $in: tipoCatalogoClinicoIds } })
       : Promise.resolve(),
-    tipoCobroIds.length ? TipoCobro.deleteMany({ _id: { $in: tipoCobroIds } }) : Promise.resolve(),
+    cargoAdicionalIds.length
+      ? CargoAdicional.deleteMany({ _id: { $in: cargoAdicionalIds } })
+      : Promise.resolve(),
     vacunaIds.length ? Vacuna.deleteMany({ _id: { $in: vacunaIds } }) : Promise.resolve(),
     esquemasVacunasIds.length
       ? EsquemaVacunas.deleteMany({ _id: { $in: esquemasVacunasIds } })
@@ -308,7 +310,7 @@ const clonarDatosEmpresaOrigen = async (params: {
     tiposAtencionOrigen,
     tiposCatalogoClinicoOrigen,
     catalogosClinicosOrigen,
-    tiposCobroOrigen,
+    cargosAdicionalesOrigen,
     vacunasOrigen,
     esquemasVacunasOrigen,
   ] = await Promise.all([
@@ -349,8 +351,8 @@ const clonarDatosEmpresaOrigen = async (params: {
     tablasSet.has('catalogosClinicos')
       ? CatalogoClinico.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
       : Promise.resolve([]),
-    tablasSet.has('tiposCobro')
-      ? TipoCobro.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
+    tablasSet.has('cargosAdicionales')
+      ? CargoAdicional.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
       : Promise.resolve([]),
     tablasSet.has('vacunas')
       ? Vacuna.find({ empresa_Id: empresaOrigenId, estado: 'Activo' }).lean()
@@ -371,7 +373,7 @@ const clonarDatosEmpresaOrigen = async (params: {
   const tipoAtencionIds: string[] = [];
   const tipoCatalogoClinicoIds: string[] = [];
   const catalogoClinicoIds: string[] = [];
-  const tipoCobroIds: string[] = [];
+  const cargoAdicionalIds: string[] = [];
   const vacunaIds: string[] = [];
   const esquemasVacunasIds: string[] = [];
 
@@ -834,19 +836,19 @@ const clonarDatosEmpresaOrigen = async (params: {
       );
     }
 
-    if (tablasSet.has('tiposCobro')) {
-      const tiposCobroCreados = tiposCobroOrigen.length
-        ? await TipoCobro.insertMany(
-            tiposCobroOrigen.map(
+    if (tablasSet.has('cargosAdicionales')) {
+      const cargosAdicionalesCreados = cargosAdicionalesOrigen.length
+        ? await CargoAdicional.insertMany(
+            cargosAdicionalesOrigen.map(
               ({
                 _id,
                 usuarioCrea_id,
                 usuarioModifica_id,
                 fechaHora_Crea,
                 fechaHora_Modifica,
-                ...tipoCobro
+                ...cargoAdicional
               }) => ({
-                ...tipoCobro,
+                ...cargoAdicional,
                 empresa_Id: empresaDestinoId,
                 usuarioCrea_id: usuarioId,
                 usuarioModifica_id: usuarioId,
@@ -857,7 +859,9 @@ const clonarDatosEmpresaOrigen = async (params: {
           )
         : [];
 
-      tipoCobroIds.push(...tiposCobroCreados.map((tipoCobro) => String(tipoCobro._id)));
+      cargoAdicionalIds.push(
+        ...cargosAdicionalesCreados.map((cargoAdicional) => String(cargoAdicional._id)),
+      );
     }
 
     if (tablasSet.has('vacunas')) {
@@ -926,7 +930,7 @@ const clonarDatosEmpresaOrigen = async (params: {
       tipoAtencionIds,
       tipoCatalogoClinicoIds,
       catalogoClinicoIds,
-      tipoCobroIds,
+      cargoAdicionalIds,
       vacunaIds,
       esquemasVacunasIds,
     });
@@ -950,7 +954,7 @@ const eliminarDatosAsociadosEmpresa = async (empresaId: string) => {
     TipoAtencion.deleteMany({ empresa_Id: empresaId }),
     CatalogoClinico.deleteMany({ empresa_Id: empresaId }),
     TipoCatalogoClinico.deleteMany({ empresa_Id: empresaId }),
-    TipoCobro.deleteMany({ empresa_Id: empresaId }),
+    CargoAdicional.deleteMany({ empresa_Id: empresaId }),
     Vacuna.deleteMany({ empresa_Id: empresaId }),
     EsquemaVacunas.deleteMany({ empresa_Id: empresaId }),
     UserModel.deleteMany({ 'empresa.empresaId': empresaId }),
@@ -1254,7 +1258,7 @@ export async function vaciarDatosEmpresa(req: Request, res: Response) {
       const modelos = [
         EvolucionHospitalizacion, Hospitalizacion, MovimientoArticulo, MovimientoInventario,
         Atencion, Ficha, Inventario, ArticuloInventario, CategoriaProducto,
-        EsquemaVacunas, Vacuna, CatalogoClinico, TipoCatalogoClinico, TipoCobro,
+        EsquemaVacunas, Vacuna, CatalogoClinico, TipoCatalogoClinico, CargoAdicional,
         TipoAtencion, Procedimiento, Medicamento, Examen, Categoria, Raza, Especie,
       ];
       let eliminados = 0;

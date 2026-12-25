@@ -128,7 +128,6 @@ app.use('/api/esquema-vacunas', authenticateToken, esquemaVacunasRoutes);
 
 // Rutas de cargos adicionales
 app.use('/api/cargo-adicional', authenticateToken, cargoAdicionalRoutes);
-app.use('/api/tipo-cobro', authenticateToken, cargoAdicionalRoutes);
 
 // Rutas de tipo de atención
 app.use('/api/tipo-atencion', authenticateToken, tipoAtencionRoutes);

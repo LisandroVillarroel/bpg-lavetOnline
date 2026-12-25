@@ -66,7 +66,7 @@ const RecetaAtencionSchema = new Schema(
 
 const CobroAtencionSchema = new Schema(
   {
-    tipoCobro_Id: { type: Schema.Types.ObjectId, ref: 'CargoAdicional' },
+    cargoAdicional_Id: { type: Schema.Types.ObjectId, ref: 'CargoAdicional' },
     tipo: { type: String, default: 'Servicio' },
     descripcion: { type: String },
     cantidad: { type: Number, default: 1 },

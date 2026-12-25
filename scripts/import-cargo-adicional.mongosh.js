@@ -1,4 +1,4 @@
-// MongoDB Shell - Importar Tipos de Cobro
+// MongoDB Shell - Importar Cargos Adicionales
 // Ejecutar en: mongosh <connection-string>
 
 // Variables de configuración
@@ -6,8 +6,8 @@ const empresaId = ObjectId('69dda91034ad6e002d043b60');
 const usuarioId = ObjectId('62df12732843bc4f9ca6e345');
 const database = db.getSiblingDB('lavet_db');
 
-// Datos de Tipos de Cobro
-const tiposCobro = [
+// Datos de Cargos Adicionales
+const cargosAdicionales = [
   {
     nombre: 'Efectivo',
     descripcion: 'Pago en efectivo directo',
@@ -152,8 +152,8 @@ const tiposCobro = [
 
 // Insertar datos
 try {
-  const result = database.tiposCobro.insertMany(tiposCobro);
-  console.log(`✅ ${result.insertedIds.length} Tipos de Cobro importados correctamente`);
+  const result = database.cargoadicionals.insertMany(cargosAdicionales);
+  console.log(`✅ ${result.insertedIds.length} Cargos adicionales importados correctamente`);
   console.log('IDs insertados:', result.insertedIds);
 } catch (error) {
   console.error('❌ Error en la importación:', error.message);

@@ -4,7 +4,7 @@ import { Types } from 'mongoose';
 
 import Atencion from './atencion.model';
 import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
-import TipoCobro from '../cargo-adicional/cargo-adicional.model';
+import CargoAdicional from '../cargo-adicional/cargo-adicional.model';
 import CatalogoClinico from '../catalogo-clinico/catalogo-clinico.model';
 import Empresa from '../empresa/empresa.model';
 import Examen from '../examen/examen.model';
@@ -57,7 +57,7 @@ const atencionPopulate = [
     select: 'nombre precio',
   },
   {
-    path: 'cobros.tipoCobro_Id',
+    path: 'cobros.cargoAdicional_Id',
     select: 'nombre',
   },
 ];
@@ -81,7 +81,7 @@ type AtencionRecetaPayload = {
 };
 
 type AtencionCobroPayload = {
-  tipoCobro_Id?: string;
+  cargoAdicional_Id?: string;
   tipo?: string;
   descripcion?: string;
   cantidad?: number;
@@ -669,7 +669,7 @@ async function construirCobros(
   empresaId: string,
 ): Promise<
   Array<{
-    tipoCobro_Id?: string;
+    cargoAdicional_Id?: string;
     tipo: string;
     descripcion: string;
     cantidad: number;
@@ -679,12 +679,16 @@ async function construirCobros(
   }>
 > {
   const cobros = Array.isArray(cobrosPayload) ? (cobrosPayload as AtencionCobroPayload[]) : [];
-  const tipoCobroIds = Array.from(
-    new Set(cobros.map((item) => normalizeString(item.tipoCobro_Id)).filter(Boolean)),
+  const cargoAdicionalIds = Array.from(
+    new Set(
+      cobros
+        .map((item) => normalizeString(item.cargoAdicional_Id))
+        .filter(Boolean),
+    ),
   );
-  const catalogo = tipoCobroIds.length
-    ? await TipoCobro.find({
-        _id: { $in: tipoCobroIds },
+  const catalogo = cargoAdicionalIds.length
+    ? await CargoAdicional.find({
+        _id: { $in: cargoAdicionalIds },
         empresa_Id: empresaId,
         estado: 'Activo',
       })
@@ -695,9 +699,11 @@ async function construirCobros(
 
   return cobros
     .map((item) => {
-      const tipoCobroId = normalizeString(item.tipoCobro_Id);
+      const cargoAdicionalId = normalizeString(item.cargoAdicional_Id);
       const tipo =
-        normalizeString(item.tipo) || normalizeString(catalogoMap.get(tipoCobroId)) || 'Servicio';
+        normalizeString(item.tipo) ||
+        normalizeString(catalogoMap.get(cargoAdicionalId)) ||
+        'Servicio';
       const descripcion = normalizeString(item.descripcion);
       const cantidad = toPositiveOrDefault(item.cantidad, 1);
       const precioUnitario = toPositive(item.precioUnitario, 0);
@@ -706,7 +712,7 @@ async function construirCobros(
       const subtotal = roundMoney(Math.max(0, bruto - descuento));
 
       return {
-        ...(tipoCobroId ? { tipoCobro_Id: tipoCobroId } : {}),
+        ...(cargoAdicionalId ? { cargoAdicional_Id: cargoAdicionalId } : {}),
         tipo,
         descripcion,
         cantidad,
