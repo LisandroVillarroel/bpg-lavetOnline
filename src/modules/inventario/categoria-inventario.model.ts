@@ -1,6 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-const CategoriaProductoSchema = new Schema({
+const CategoriaInventarioSchema = new Schema({
   nombre: { type: String, required: true, trim: true },
   descripcion: { type: String, trim: true },
   empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
@@ -11,6 +11,6 @@ const CategoriaProductoSchema = new Schema({
   fechaHora_Modifica: { type: Date },
 });
 
-CategoriaProductoSchema.index({ empresa_Id: 1, estado: 1, nombre: 1 });
+CategoriaInventarioSchema.index({ empresa_Id: 1, estado: 1, nombre: 1 });
 
-export default model('CategoriaProducto', CategoriaProductoSchema);
+export default model('CategoriaInventario', CategoriaInventarioSchema);

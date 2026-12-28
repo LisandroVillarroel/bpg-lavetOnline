@@ -20,4 +20,4 @@ const MovimientoArticuloSchema = new Schema({
 
 MovimientoArticuloSchema.index({ empresa_Id: 1, articuloInventario_Id: 1, fechaHora_Crea: -1 });
 
-export default model('MovimientoArticulo', MovimientoArticuloSchema);
+export default model('MovimientoArticulo', MovimientoArticuloSchema, 'movimientoinventarios');

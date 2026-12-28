@@ -14,7 +14,7 @@ import Ficha from '../ficha/ficha.model';
 import EvolucionHospitalizacion from '../hospitalizacion/evolucion-hospitalizacion.model';
 import Hospitalizacion from '../hospitalizacion/hospitalizacion.model';
 import ArticuloInventario from '../inventario/articulo-inventario.model';
-import CategoriaProducto from '../inventario/categoria-producto.model';
+import CategoriaInventario from '../inventario/categoria-inventario.model';
 import Inventario from '../inventario/inventario.model';
 import MovimientoArticulo from '../inventario/movimiento-articulo.model';
 import MovimientoInventario from '../inventario/movimiento-inventario.model';
@@ -1257,7 +1257,7 @@ export async function vaciarDatosEmpresa(req: Request, res: Response) {
       const ids = { $in: [empresaId, empresaId.toHexString()] };
       const modelos = [
         EvolucionHospitalizacion, Hospitalizacion, MovimientoArticulo, MovimientoInventario,
-        Atencion, Ficha, Inventario, ArticuloInventario, CategoriaProducto,
+        Atencion, Ficha, Inventario, ArticuloInventario, CategoriaInventario,
         EsquemaVacunas, Vacuna, CatalogoClinico, TipoCatalogoClinico, CargoAdicional,
         TipoAtencion, Procedimiento, Medicamento, Examen, Categoria, Raza, Especie,
       ];

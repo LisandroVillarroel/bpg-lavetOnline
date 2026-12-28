@@ -37,9 +37,9 @@ async function main() {
   const empresasCollection = db.collection('empresas');
   const tiposCollection = db.collection('tipocatalogoclinicos');
   const catalogoCollection = db.collection('catalogoclinicos');
-  const categoriaProductoCollection = db.collection('categoriaproductos');
-  const articuloInventarioCollection = db.collection('articuloinventarios');
-  const inventarioLegacyCollection = db.collection('inventarioinsumos');
+  const categoriaInventarioCollection = db.collection('categoriainventarios');
+  const articuloInventarioCollection = db.collection('inventarios');
+  const inventarioLegacyCollection = db.collection('inventario');
 
   const filtroEmpresas = empresaIdObjetivo
     ? { _id: empresaIdObjetivo }
@@ -92,34 +92,34 @@ async function main() {
 
     resumen.empresasConInsumos += 1;
 
-    let categoriaInsumo = await categoriaProductoCollection.findOne({
+    let categoriaInsumo = await categoriaInventarioCollection.findOne({
       empresa_Id: empresaId,
       estado: 'Activo',
       nombre: { $regex: /^insumos?$/i },
     });
 
     if (!categoriaInsumo) {
-      const categoriaBorrada = await categoriaProductoCollection.findOne({
+      const categoriaBorrada = await categoriaInventarioCollection.findOne({
         empresa_Id: empresaId,
         estado: 'Borrado',
         nombre: { $regex: /^insumos?$/i },
       });
       if (categoriaBorrada) {
-        await categoriaProductoCollection.updateOne(
+        await categoriaInventarioCollection.updateOne(
           { _id: categoriaBorrada._id },
           { $set: { estado: 'Activo', fechaHora_Modifica: ahora } },
         );
-        categoriaInsumo = await categoriaProductoCollection.findOne({ _id: categoriaBorrada._id });
+        categoriaInsumo = await categoriaInventarioCollection.findOne({ _id: categoriaBorrada._id });
         resumen.categoriasReactivadas += 1;
       } else {
-        const insercionCategoria = await categoriaProductoCollection.insertOne({
+        const insercionCategoria = await categoriaInventarioCollection.insertOne({
           nombre: 'Insumo',
           descripcion: 'Insumos migrados desde Catalogo Clinico.',
           empresa_Id: empresaId,
           estado: 'Activo',
           fechaHora_Crea: ahora,
         });
-        categoriaInsumo = await categoriaProductoCollection.findOne({
+        categoriaInsumo = await categoriaInventarioCollection.findOne({
           _id: insercionCategoria.insertedId,
         });
         resumen.categoriasCreadas += 1;
@@ -137,7 +137,7 @@ async function main() {
       .find({
         empresa_Id: empresaId,
         estado: 'Activo',
-        categoriaProducto_Id: categoriaInsumo._id,
+        categoriaInventario_Id: categoriaInsumo._id,
       })
       .toArray();
     const nombresExistentes = new Set(
@@ -161,7 +161,7 @@ async function main() {
       const minimoLegacy = Number(legacy?.stockMinimo);
 
       await articuloInventarioCollection.insertOne({
-        categoriaProducto_Id: categoriaInsumo._id,
+        categoriaInventario_Id: categoriaInsumo._id,
         nombreProducto,
         empresa_Id: empresaId,
         cantidad: Number.isFinite(stockLegacy) && stockLegacy >= 0 ? stockLegacy : 0,

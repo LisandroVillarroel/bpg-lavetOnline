@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { Types } from 'mongoose';
 
 import ArticuloInventario from './articulo-inventario.model';
-import CategoriaProducto from './categoria-producto.model';
+import CategoriaInventario from './categoria-inventario.model';
 import Inventario from './inventario.model';
 import MovimientoArticulo from './movimiento-articulo.model';
 import MovimientoInventario from './movimiento-inventario.model';
@@ -121,7 +121,7 @@ export async function mover(req: Request, res: Response) {
   const stockPosterior = tipo === 'Entrada' ? stockAnterior + cantidad : stockAnterior - cantidad;
   const movimiento = await MovimientoInventario.create({
     ...req.body,
-    inventarioInsumo_Id: inventario._id,
+    inventario_Id: inventario._id,
     insumo_Id: insumoId,
     empresa_Id: empresaId,
     cantidad,
@@ -152,7 +152,7 @@ export async function listarCategorias(req: Request, res: Response) {
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
 
-  const registros = await CategoriaProducto.find({ empresa_Id: empresaId, estado: 'Activo' }).sort({
+  const registros = await CategoriaInventario.find({ empresa_Id: empresaId, estado: 'Activo' }).sort({
     nombre: 1,
   });
   return res.status(200).json(response(registros, 'Categorías obtenidas correctamente'));
@@ -163,7 +163,7 @@ export async function crearCategoria(req: Request, res: Response) {
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
 
-  const registro = await CategoriaProducto.create({
+  const registro = await CategoriaInventario.create({
     nombre: req.body?.nombre,
     descripcion: req.body?.descripcion,
     empresa_Id: empresaId,
@@ -178,7 +178,7 @@ export async function actualizarCategoria(req: Request, res: Response) {
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
 
-  const registro = await CategoriaProducto.findOneAndUpdate(
+  const registro = await CategoriaInventario.findOneAndUpdate(
     { _id: req.params.id, empresa_Id: empresaId, estado: 'Activo' },
     {
       nombre: req.body?.nombre,
@@ -198,7 +198,7 @@ export async function eliminarCategoria(req: Request, res: Response) {
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
 
-  const registro = await CategoriaProducto.findOneAndUpdate(
+  const registro = await CategoriaInventario.findOneAndUpdate(
     { _id: req.params.id, empresa_Id: empresaId, estado: 'Activo' },
     {
       estado: 'Borrado',
@@ -218,21 +218,22 @@ export async function listarArticulos(req: Request, res: Response) {
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
 
   const registros = await ArticuloInventario.find({ empresa_Id: empresaId, estado: 'Activo' })
-    .populate('categoriaProducto_Id', 'nombre')
+    .populate('categoriaInventario_Id', 'nombre')
     .sort({ nombreProducto: 1 })
     .lean();
   const data = registros.map((articulo) => ({
     ...articulo,
-    categoriaProducto_Id: (articulo.categoriaProducto_Id as { _id?: Types.ObjectId })?._id,
-    categoriaProducto: articulo.categoriaProducto_Id,
+    categoriaInventario_Id: (articulo.categoriaInventario_Id as { _id?: Types.ObjectId })?._id,
+    categoriaInventario: articulo.categoriaInventario_Id,
   }));
   return res.status(200).json(response(data, 'Artículos obtenidos correctamente'));
 }
 
 function camposArticulo(body: Record<string, unknown>) {
   return {
-    categoriaProducto_Id: body.categoriaProducto_Id,
+    categoriaInventario_Id: body.categoriaInventario_Id,
     nombreProducto: body.nombreProducto,
+    cantidad: body.cantidad,
     stockMinimo: body.stockMinimo,
     costoUnitario: body.costoUnitario,
     precioVenta: body.precioVenta,
@@ -243,7 +244,7 @@ function camposArticulo(body: Record<string, unknown>) {
 async function categoriaValida(categoriaId: unknown, empresaId: string) {
   if (!categoriaId) return false;
   return Boolean(
-    await CategoriaProducto.exists({
+    await CategoriaInventario.exists({
       _id: String(categoriaId),
       empresa_Id: empresaId,
       estado: 'Activo',
@@ -255,7 +256,7 @@ export async function crearArticulo(req: Request, res: Response) {
   const empresaId = String(req.body?.empresa_Id ?? '');
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
-  if (!(await categoriaValida(req.body?.categoriaProducto_Id, empresaId)))
+  if (!(await categoriaValida(req.body?.categoriaInventario_Id, empresaId)))
     return res.status(200).json(response(null, 'Categoría no válida', true, 400));
 
   const registro = await ArticuloInventario.create({
@@ -272,10 +273,9 @@ export async function actualizarArticulo(req: Request, res: Response) {
   const empresaId = String(req.body?.empresa_Id ?? '');
   const access = await accessCompany(req, empresaId);
   if (!access) return res.status(200).json(response(null, 'Empresa no autorizada', true, 403));
-  if (!(await categoriaValida(req.body?.categoriaProducto_Id, empresaId)))
+  if (!(await categoriaValida(req.body?.categoriaInventario_Id, empresaId)))
     return res.status(200).json(response(null, 'Categoría no válida', true, 400));
 
-  // La cantidad solo cambia mediante movimientos para mantener el historial.
   const registro = await ArticuloInventario.findOneAndUpdate(
     { _id: req.params.id, empresa_Id: empresaId, estado: 'Activo' },
     {

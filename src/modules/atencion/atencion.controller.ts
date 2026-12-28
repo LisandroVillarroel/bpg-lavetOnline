@@ -10,7 +10,7 @@ import Empresa from '../empresa/empresa.model';
 import Examen from '../examen/examen.model';
 import Ficha from '../ficha/ficha.model';
 import ArticuloInventario from '../inventario/articulo-inventario.model';
-import CategoriaProducto from '../inventario/categoria-producto.model';
+import CategoriaInventario from '../inventario/categoria-inventario.model';
 import Inventario from '../inventario/inventario.model';
 import MovimientoArticulo from '../inventario/movimiento-articulo.model';
 import MovimientoInventario from '../inventario/movimiento-inventario.model';
@@ -173,7 +173,7 @@ async function prepararInsumos(
   if (ids.some((id) => !Types.ObjectId.isValid(id))) {
     throw new InsumoInvalido('Selecciona un artículo válido de Inventario.');
   }
-  const categorias = await CategoriaProducto.find({ empresa_Id: empresaId, estado: 'Activo' })
+  const categorias = await CategoriaInventario.find({ empresa_Id: empresaId, estado: 'Activo' })
     .select('_id nombre')
     .lean();
   const categoriaInsumosIds = new Set(
@@ -190,7 +190,7 @@ async function prepararInsumos(
     ? await ArticuloInventario.find({
         _id: { $in: ids },
         empresa_Id: empresaId,
-        categoriaProducto_Id: { $in: Array.from(categoriaInsumosIds) },
+        categoriaInventario_Id: { $in: Array.from(categoriaInsumosIds) },
         estado: 'Activo',
       }).lean()
     : [];
@@ -363,7 +363,7 @@ async function devolverInsumoHistorico(
   await MovimientoInventario.create(
     [
       {
-        inventarioInsumo_Id: inventario._id,
+        inventario_Id: inventario._id,
         insumo_Id: insumoId,
         empresa_Id: empresaId,
         atencion_Id: atencionId,

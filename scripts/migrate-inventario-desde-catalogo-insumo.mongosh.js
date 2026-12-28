@@ -13,9 +13,9 @@ const normalizeText = (value) =>
 const empresasCollection = db.getCollection('empresas');
 const tiposCollection = db.getCollection('tipocatalogoclinicos');
 const catalogoCollection = db.getCollection('catalogoclinicos');
-const categoriaProductoCollection = db.getCollection('categoriaproductos');
-const articuloInventarioCollection = db.getCollection('articuloinventarios');
-const inventarioLegacyCollection = db.getCollection('inventarioinsumos');
+const categoriaInventarioCollection = db.getCollection('categoriainventarios');
+const articuloInventarioCollection = db.getCollection('inventarios');
+const inventarioLegacyCollection = db.getCollection('inventario');
 
 const filtroEmpresas = empresaIdObjetivo
   ? { _id: empresaIdObjetivo }
@@ -72,21 +72,21 @@ for (const empresa of empresas) {
 
   resumen.empresasConInsumos += 1;
 
-  let categoriaInsumo = categoriaProductoCollection.findOne({
+  let categoriaInsumo = categoriaInventarioCollection.findOne({
     empresa_Id: empresaId,
     estado: 'Activo',
     nombre: { $regex: /^insumos?$/i },
   });
 
   if (!categoriaInsumo) {
-    const categoriaBorrada = categoriaProductoCollection.findOne({
+    const categoriaBorrada = categoriaInventarioCollection.findOne({
       empresa_Id: empresaId,
       estado: 'Borrado',
       nombre: { $regex: /^insumos?$/i },
     });
 
     if (categoriaBorrada) {
-      categoriaProductoCollection.updateOne(
+      categoriaInventarioCollection.updateOne(
         { _id: categoriaBorrada._id },
         {
           $set: {
@@ -95,17 +95,17 @@ for (const empresa of empresas) {
           },
         },
       );
-      categoriaInsumo = categoriaProductoCollection.findOne({ _id: categoriaBorrada._id });
+      categoriaInsumo = categoriaInventarioCollection.findOne({ _id: categoriaBorrada._id });
       resumen.categoriasReactivadas += 1;
     } else {
-      const insercionCategoria = categoriaProductoCollection.insertOne({
+      const insercionCategoria = categoriaInventarioCollection.insertOne({
         nombre: 'Insumo',
         descripcion: 'Insumos migrados desde Catalogo Clinico.',
         empresa_Id: empresaId,
         estado: 'Activo',
         fechaHora_Crea: ahora,
       });
-      categoriaInsumo = categoriaProductoCollection.findOne({ _id: insercionCategoria.insertedId });
+      categoriaInsumo = categoriaInventarioCollection.findOne({ _id: insercionCategoria.insertedId });
       resumen.categoriasCreadas += 1;
     }
   }
@@ -126,7 +126,7 @@ for (const empresa of empresas) {
     .find({
       empresa_Id: empresaId,
       estado: 'Activo',
-      categoriaProducto_Id: categoriaInsumo._id,
+      categoriaInventario_Id: categoriaInsumo._id,
     })
     .toArray();
 
@@ -151,7 +151,7 @@ for (const empresa of empresas) {
     const minimoLegacy = Number(legacy?.stockMinimo);
 
     articuloInventarioCollection.insertOne({
-      categoriaProducto_Id: categoriaInsumo._id,
+      categoriaInventario_Id: categoriaInsumo._id,
       nombreProducto,
       empresa_Id: empresaId,
       cantidad: Number.isFinite(stockLegacy) && stockLegacy >= 0 ? stockLegacy : 0,

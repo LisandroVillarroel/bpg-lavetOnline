@@ -1,9 +1,9 @@
 import { Schema, model } from 'mongoose';
 
 const ArticuloInventarioSchema = new Schema({
-  categoriaProducto_Id: {
+  categoriaInventario_Id: {
     type: Schema.Types.ObjectId,
-    ref: 'CategoriaProducto',
+    ref: 'CategoriaInventario',
     required: true,
   },
   nombreProducto: { type: String, required: true, trim: true },
@@ -22,4 +22,4 @@ const ArticuloInventarioSchema = new Schema({
 
 ArticuloInventarioSchema.index({ empresa_Id: 1, estado: 1, nombreProducto: 1 });
 
-export default model('ArticuloInventario', ArticuloInventarioSchema);
+export default model('ArticuloInventario', ArticuloInventarioSchema, 'inventarios');

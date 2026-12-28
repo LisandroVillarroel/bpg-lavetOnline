@@ -16,4 +16,4 @@ const InventarioSchema = new Schema({
 InventarioSchema.index({ empresa_Id: 1, insumo_Id: 1 }, { unique: true });
 InventarioSchema.index({ empresa_Id: 1, estado: 1, stock: 1 });
 
-export default model('Inventario', InventarioSchema, 'inventarioinsumos');
+export default model('Inventario', InventarioSchema, 'inventario');

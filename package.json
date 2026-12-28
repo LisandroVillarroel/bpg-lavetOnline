@@ -18,6 +18,8 @@
     "seed:catalogo-clinico:veterinaria": "mongosh --file scripts/seed-catalogo-clinico-default-veterinaria.mongosh.js",
     "seed:tipos-catalogo-clinico:veterinaria": "mongosh --file scripts/seed-tipos-catalogo-clinico-veterinaria.mongosh.js",
     "migrate:inventario:catalogo-insumo": "node scripts/migrate-inventario-desde-catalogo-insumo.js",
+    "migrate:inventario:rename-collection": "node scripts/migrate-rename-articuloinventarios-to-inventarios.js",
+    "migrate:inventario:rename-movimientos": "node scripts/migrate-rename-movimientoarticulos-to-movimientoinventarios.js",
     "migrate:catalogo-clinico-tipos": "mongosh --file scripts/migrate-catalogo-clinico-tipos.mongosh.js",
     "import:razas:excel": "node scripts/import-razas-from-excel.js",
     "import:examenes:excel": "node scripts/import-examenes-from-excel.js",
