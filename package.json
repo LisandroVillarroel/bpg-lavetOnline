@@ -21,6 +21,7 @@
     "migrate:inventario:rename-collection": "node scripts/migrate-rename-articuloinventarios-to-inventarios.js",
     "migrate:inventario:rename-movimientos": "node scripts/migrate-rename-movimientoarticulos-to-movimientoinventarios.js",
     "migrate:catalogo-clinico-tipos": "mongosh --file scripts/migrate-catalogo-clinico-tipos.mongosh.js",
+    "migrate:atenciones:recompute-resumen-cobro": "node scripts/recompute-resumen-cobro-atenciones.js",
     "import:razas:excel": "node scripts/import-razas-from-excel.js",
     "import:examenes:excel": "node scripts/import-examenes-from-excel.js",
     "migrate:examens-objectids": "node scripts/migrate-examens-objectids.js",

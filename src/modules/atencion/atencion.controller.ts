@@ -60,6 +60,10 @@ const atencionPopulate = [
     path: 'cobros.cargoAdicional_Id',
     select: 'nombre',
   },
+  {
+    path: 'pagos.usuarioCrea_id',
+    select: 'nombres apellidoPaterno apellidoMaterno',
+  },
 ];
 
 type AtencionProcedimientoPayload = {
@@ -778,6 +782,65 @@ function construirResumenCobro(payload: {
   };
 }
 
+const calcularAcumuladosPagos = (pagos: unknown): { pagado: number; descuentoTotal: number } => {
+  const pagosLista = Array.isArray(pagos) ? pagos : [];
+  return pagosLista.reduce(
+    (acumulado, pago) => {
+      const current = typeof pago === 'object' && pago ? (pago as Record<string, unknown>) : {};
+      return {
+        pagado: roundMoney(acumulado.pagado + toPositive(current.totalPagado, 0)),
+        descuentoTotal: roundMoney(acumulado.descuentoTotal + toPositive(current.descuentoMonto, 0)),
+      };
+    },
+    { pagado: 0, descuentoTotal: 0 },
+  );
+};
+
+const recomputarResumenCobroConHistorial = (
+  resumenCobro: unknown,
+  valorTotal: unknown,
+  pagos: unknown,
+): {
+  subtotal: number;
+  descuentoTotal: number;
+  total: number;
+  pagado: number;
+  saldo: number;
+  estadoCobro: 'Pendiente' | 'Parcial' | 'Pagado';
+} => {
+  const resumen = typeof resumenCobro === 'object' && resumenCobro
+    ? (resumenCobro as Record<string, unknown>)
+    : {};
+
+  const total = roundMoney(toPositive(resumen.total, toPositive(valorTotal, 0)));
+  const subtotal = roundMoney(toPositive(resumen.subtotal, total));
+  const acumuladosHistorial = calcularAcumuladosPagos(pagos);
+  const tieneHistorialPagos = Array.isArray(pagos) && pagos.length > 0;
+  const pagado = roundMoney(
+    tieneHistorialPagos ? acumuladosHistorial.pagado : toPositive(resumen.pagado, 0),
+  );
+  const descuentoTotal = roundMoney(
+    tieneHistorialPagos
+      ? acumuladosHistorial.descuentoTotal
+      : toPositive(resumen.descuentoTotal, 0),
+  );
+  const saldo = roundMoney(Math.max(0, total - descuentoTotal - pagado));
+  const estadoCobro: 'Pendiente' | 'Parcial' | 'Pagado' = total > 0 && saldo <= 0
+    ? 'Pagado'
+    : pagado > 0
+      ? 'Parcial'
+      : 'Pendiente';
+
+  return {
+    subtotal,
+    descuentoTotal,
+    total,
+    pagado,
+    saldo,
+    estadoCobro,
+  };
+};
+
 export async function obtenerAtencionesPorEmpresa(req: Request, res: Response) {
   try {
     const { empresaId } = req.params;
@@ -799,10 +862,21 @@ export async function obtenerAtencionesPorEmpresa(req: Request, res: Response) {
       })
       .populate(atencionPopulate)
       .sort({ fechaAtencion: -1 });
+    const atencionesNormalizadas = atenciones.map((atencion) => {
+      const current = atencion.toObject();
+      return {
+        ...current,
+        resumenCobro: recomputarResumenCobroConHistorial(
+          current.resumenCobro,
+          current.valorTotal,
+          current.pagos,
+        ),
+      };
+    });
 
     return res.status(200).json(
       buildResponse({
-        data: atenciones,
+        data: atencionesNormalizadas,
         mensaje: 'Atenciones obtenidas correctamente',
       }),
     );
@@ -836,10 +910,21 @@ export async function obtenerAtencionesPorFicha(req: Request, res: Response) {
     const atenciones = await Atencion.find(filtro)
       .populate(atencionPopulate)
       .sort({ fechaAtencion: -1 });
+    const atencionesNormalizadas = atenciones.map((atencion) => {
+      const current = atencion.toObject();
+      return {
+        ...current,
+        resumenCobro: recomputarResumenCobroConHistorial(
+          current.resumenCobro,
+          current.valorTotal,
+          current.pagos,
+        ),
+      };
+    });
 
     return res.status(200).json(
       buildResponse({
-        data: atenciones,
+        data: atencionesNormalizadas,
         mensaje: 'Atenciones obtenidas correctamente',
       }),
     );
@@ -1048,9 +1133,16 @@ export async function obtenerAtencionPorId(req: Request, res: Response) {
       );
     }
 
+    const atencionNormalizada = atencion.toObject();
+    atencionNormalizada.resumenCobro = recomputarResumenCobroConHistorial(
+      atencionNormalizada.resumenCobro,
+      atencionNormalizada.valorTotal,
+      atencionNormalizada.pagos,
+    );
+
     return res.status(200).json(
       buildResponse({
-        data: atencion,
+        data: atencionNormalizada,
         mensaje: 'Atención encontrada',
       }),
     );
@@ -1435,11 +1527,13 @@ export async function registrarPagoAtencion(req: Request, res: Response) {
       }
     }
 
-    const total = roundMoney(
-      toPositive(atencion.resumenCobro?.total, toPositive(atencion.valorTotal, 0)),
+    const resumenActual = recomputarResumenCobroConHistorial(
+      atencion.resumenCobro,
+      atencion.valorTotal,
+      atencion.pagos,
     );
-    const pagadoActual = roundMoney(toPositive(atencion.resumenCobro?.pagado, 0));
-    const saldoActual = roundMoney(Math.max(0, total - pagadoActual));
+    const total = resumenActual.total;
+    const saldoActual = resumenActual.saldo;
     if (saldoActual <= 0) {
       return res.status(200).json(
         buildResponse({
@@ -1539,17 +1633,15 @@ export async function registrarPagoAtencion(req: Request, res: Response) {
       usuarioCrea_id: usuarioCreaId,
     });
 
-    const pagado = roundMoney(pagadoActual + totalPagado);
-    const saldo = roundMoney(Math.max(0, total - pagado));
-    atencion.resumenCobro = {
-      ...atencion.resumenCobro,
-      subtotal: roundMoney(toPositive(atencion.resumenCobro?.subtotal, total)),
-      descuentoTotal: roundMoney(toPositive(atencion.resumenCobro?.descuentoTotal, 0) + descuentoMonto),
-      total,
-      pagado,
-      saldo,
-      estadoCobro: saldo <= 0 ? 'Pagado' : pagado > 0 ? 'Parcial' : 'Pendiente',
-    };
+    atencion.resumenCobro = recomputarResumenCobroConHistorial(
+      {
+        ...atencion.resumenCobro,
+        subtotal: roundMoney(toPositive(atencion.resumenCobro?.subtotal, total)),
+        total,
+      },
+      atencion.valorTotal,
+      atencion.pagos,
+    );
     atencion.usuarioModifica_id = usuarioCreaId;
     atencion.fechaHora_Modifica = new Date();
     await atencion.save();
