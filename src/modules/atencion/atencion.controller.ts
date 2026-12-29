@@ -136,6 +136,12 @@ const toPositiveOrDefault = (value: unknown, fallback = 1): number => {
 };
 
 const normalizeString = (value: unknown): string => String(value ?? '').trim();
+const parseIsoDateOnly = (value: unknown): Date | null => {
+  const raw = normalizeString(value);
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const parsed = new Date(`${raw}T00:00:00.000`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
 const mediosPagoBase = ['efectivo', 'debito', 'credito', 'transferencia'] as const;
 const mediosPagoConDocumento = new Set(['debito', 'credito', 'transferencia']);
 const numeroDocumentoPattern = /^[A-Za-z0-9_/-]{6,30}$/;
@@ -844,6 +850,9 @@ const recomputarResumenCobroConHistorial = (
 export async function obtenerAtencionesPorEmpresa(req: Request, res: Response) {
   try {
     const { empresaId } = req.params;
+    const estadoCobroQuery = normalizeString(req.query.estadoCobro);
+    const fechaDesde = parseIsoDateOnly(req.query.fechaDesde);
+    const fechaHasta = parseIsoDateOnly(req.query.fechaHasta);
     const access = await getVeterinaryAccess(req);
     if (!access || !isAllowedCompany(access, empresaId)) {
       return res
@@ -854,6 +863,26 @@ export async function obtenerAtencionesPorEmpresa(req: Request, res: Response) {
       estado: 'Activo',
       empresa_Id: empresaId,
       ...(access.esTutor ? { tutor_Id: access.userId } : {}),
+      ...(fechaDesde || fechaHasta
+        ? {
+            fechaAtencion: {
+              ...(fechaDesde ? { $gte: fechaDesde } : {}),
+              ...(fechaHasta
+                ? {
+                    $lte: new Date(
+                      fechaHasta.getFullYear(),
+                      fechaHasta.getMonth(),
+                      fechaHasta.getDate(),
+                      23,
+                      59,
+                      59,
+                      999,
+                    ),
+                  }
+                : {}),
+            },
+          }
+        : {}),
     };
     const atenciones = await Atencion.find(filtro)
       .populate({
@@ -873,10 +902,22 @@ export async function obtenerAtencionesPorEmpresa(req: Request, res: Response) {
         ),
       };
     });
+    const estadoCobroNormalizado = normalizePaymentToken(estadoCobroQuery);
+    const atencionesFiltradas = atencionesNormalizadas.filter((atencion) => {
+      const estadoCobro = atencion.resumenCobro?.estadoCobro ?? 'Pendiente';
+      if (!estadoCobroNormalizado || estadoCobroNormalizado === 'todos') return true;
+      if (estadoCobroNormalizado === 'nopagado') {
+        return estadoCobro !== 'Pagado';
+      }
+      if (estadoCobroNormalizado === 'pendiente') return estadoCobro === 'Pendiente';
+      if (estadoCobroNormalizado === 'parcial') return estadoCobro === 'Parcial';
+      if (estadoCobroNormalizado === 'pagado') return estadoCobro === 'Pagado';
+      return true;
+    });
 
     return res.status(200).json(
       buildResponse({
-        data: atencionesNormalizadas,
+        data: atencionesFiltradas,
         mensaje: 'Atenciones obtenidas correctamente',
       }),
     );
