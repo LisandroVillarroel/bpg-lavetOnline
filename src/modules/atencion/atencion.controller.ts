@@ -1,6 +1,9 @@
+import { createHash } from 'crypto';
 import type { Request, Response } from 'express';
-import type { ClientSession} from 'mongoose';
+import fs from 'fs/promises';
 import { Types } from 'mongoose';
+import type { ClientSession } from 'mongoose';
+import path from 'path';
 
 import Atencion from './atencion.model';
 import { getVeterinaryAccess, isAllowedCompany } from '../../core/utils/veterinary-access';
@@ -64,6 +67,10 @@ const atencionPopulate = [
     path: 'pagos.usuarioCrea_id',
     select: 'nombres apellidoPaterno apellidoMaterno',
   },
+  {
+    path: 'documentosClinicos.emitidoPor_id',
+    select: 'nombres apellidoPaterno apellidoMaterno',
+  },
 ];
 
 type AtencionProcedimientoPayload = {
@@ -118,6 +125,14 @@ type RegistrarPagoPayload = {
   };
 };
 
+type EmitirDocumentoPayload = {
+  tipo?: 'RECETA_INDICACIONES';
+  nombreArchivo?: string;
+  mimeType?: string;
+  contenidoBase64?: string;
+  destinatarioEmail?: string;
+};
+
 const roundMoney = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
 
 const toNumber = (value: unknown, fallback = 0): number => {
@@ -160,6 +175,31 @@ const normalizeLooseText = (value: unknown): string =>
 const cleanOptionalText = (value: unknown): string | undefined => {
   const cleaned = normalizeString(value);
   return cleaned ? cleaned : undefined;
+};
+const documentoMimeTypePdf = 'application/pdf';
+const tipoDocumentoRecetaIndicaciones = 'RECETA_INDICACIONES';
+const uploadsRootPath = path.join(__dirname, '..', '..', '..', 'uploads');
+const documentosAtencionRootPath = path.join(uploadsRootPath, 'atenciones-documentos');
+const normalizeDocumentName = (value: unknown): string =>
+  normalizeString(value)
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 120);
+const decodeBase64Content = (value: unknown): Buffer | null => {
+  const raw = normalizeString(value);
+  if (!raw) return null;
+  const cleaned = raw.includes(',') ? raw.split(',').pop() ?? '' : raw;
+  if (!cleaned || cleaned.length % 4 === 1 || /[^A-Za-z0-9+/=]/.test(cleaned)) return null;
+  try {
+    const parsed = Buffer.from(cleaned, 'base64');
+    return parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+const obtenerBaseUrlApi = (req: Request): string => {
+  const host = normalizeString(req.get('host'));
+  if (!host) return '';
+  return `${req.protocol}://${host}`;
 };
 
 class InsumoInvalido extends Error {}
@@ -1193,6 +1233,236 @@ export async function obtenerAtencionPorId(req: Request, res: Response) {
         error: true,
         codigo: 500,
         mensaje: 'Error al buscar atención',
+      }),
+    );
+  }
+}
+
+async function obtenerAtencionAutorizada(req: Request) {
+  const access = await getVeterinaryAccess(req);
+  if (!access) {
+    return { access: null, atencion: null };
+  }
+
+  const atencion = await Atencion.findById(req.params.id)
+    .select('empresa_Id ficha_Id estado documentosClinicos')
+    .lean();
+  if (!atencion) {
+    return { access, atencion: null };
+  }
+
+  const ficha = await Ficha.findById(atencion.ficha_Id).select('tutor_Id estado').lean();
+  if (
+    !ficha ||
+    ficha.estado === 'Borrado' ||
+    !isAllowedCompany(access, String(atencion.empresa_Id)) ||
+    (access.esTutor && String(ficha.tutor_Id) !== access.userId)
+  ) {
+    return { access: null, atencion: null };
+  }
+
+  return { access, atencion };
+}
+
+export async function listarDocumentosAtencion(req: Request, res: Response) {
+  try {
+    const { atencion } = await obtenerAtencionAutorizada(req);
+    if (!atencion || atencion.estado === 'Borrado') {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 404,
+          mensaje: 'Atención no encontrada',
+        }),
+      );
+    }
+
+    const documentos = [...(atencion.documentosClinicos ?? [])].sort((a, b) => {
+      const fechaA = new Date(a.fechaEmision ?? 0).getTime();
+      const fechaB = new Date(b.fechaEmision ?? 0).getTime();
+      return fechaB - fechaA;
+    });
+
+    return res.status(200).json(
+      buildResponse({
+        data: documentos,
+        mensaje: 'Documentos obtenidos correctamente',
+      }),
+    );
+  } catch {
+    return res.status(200).json(
+      buildResponse({
+        error: true,
+        codigo: 500,
+        mensaje: 'Error al obtener documentos de la atención',
+      }),
+    );
+  }
+}
+
+export async function obtenerDocumentoAtencion(req: Request, res: Response) {
+  try {
+    const { atencion } = await obtenerAtencionAutorizada(req);
+    if (!atencion || atencion.estado === 'Borrado') {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 404,
+          mensaje: 'Atención no encontrada',
+        }),
+      );
+    }
+
+    const documentoId = normalizeString(req.params.documentoId);
+    const documento = (atencion.documentosClinicos ?? []).find(
+      (item) => String(item._id) === documentoId,
+    );
+    if (!documento) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 404,
+          mensaje: 'Documento no encontrado',
+        }),
+      );
+    }
+
+    return res.status(200).json(
+      buildResponse({
+        data: documento,
+        mensaje: 'Documento obtenido correctamente',
+      }),
+    );
+  } catch {
+    return res.status(200).json(
+      buildResponse({
+        error: true,
+        codigo: 500,
+        mensaje: 'Error al obtener documento de la atención',
+      }),
+    );
+  }
+}
+
+export async function emitirDocumentoAtencion(req: Request, res: Response) {
+  try {
+    const { access, atencion } = await obtenerAtencionAutorizada(req);
+    const usuarioId = req.user?._id || req.user?.id;
+    if (!access || !atencion || atencion.estado === 'Borrado') {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 404,
+          mensaje: 'Atención no encontrada',
+        }),
+      );
+    }
+
+    const payload = (req.body ?? {}) as EmitirDocumentoPayload;
+    const tipo = payload.tipo ?? tipoDocumentoRecetaIndicaciones;
+    if (tipo !== tipoDocumentoRecetaIndicaciones) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: 'Tipo de documento no soportado.',
+        }),
+      );
+    }
+
+    const contenidoPdf = decodeBase64Content(payload.contenidoBase64);
+    if (!contenidoPdf) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: 'El contenido PDF en base64 es obligatorio.',
+        }),
+      );
+    }
+
+    const mimeType = normalizeString(payload.mimeType) || documentoMimeTypePdf;
+    if (mimeType !== documentoMimeTypePdf) {
+      return res.status(200).json(
+        buildResponse({
+          error: true,
+          codigo: 400,
+          mensaje: 'Solo se permite contenido en formato PDF.',
+        }),
+      );
+    }
+
+    const versionActual = Math.max(
+      0,
+      ...(atencion.documentosClinicos ?? [])
+        .filter((documento) => documento.tipo === tipoDocumentoRecetaIndicaciones)
+        .map((documento) => toPositive(documento.version, 0)),
+    );
+    const version = versionActual + 1;
+    const nombreBase =
+      normalizeDocumentName(payload.nombreArchivo) ||
+      `receta-indicaciones-${String(atencion._id)}-v${version}.pdf`;
+    const nombreArchivo = nombreBase.toLowerCase().endsWith('.pdf') ? nombreBase : `${nombreBase}.pdf`;
+    const carpetaDocumento = path.join(
+      documentosAtencionRootPath,
+      String(atencion.empresa_Id),
+      String(atencion._id),
+    );
+    await fs.mkdir(carpetaDocumento, { recursive: true });
+
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const nombreGuardado = `${timestamp}-v${version}-${nombreArchivo}`;
+    const rutaArchivo = path.join(carpetaDocumento, nombreGuardado);
+    await fs.writeFile(rutaArchivo, contenidoPdf);
+
+    const hashSha256 = createHash('sha256').update(contenidoPdf).digest('hex');
+    const relativePath = path
+      .relative(uploadsRootPath, rutaArchivo)
+      .split(path.sep)
+      .join('/');
+    const urlArchivo = `${obtenerBaseUrlApi(req)}/uploads/${relativePath}`;
+    const emitidoPorId = usuarioId && Types.ObjectId.isValid(String(usuarioId))
+      ? new Types.ObjectId(String(usuarioId))
+      : undefined;
+
+    const documento = {
+      tipo: tipoDocumentoRecetaIndicaciones,
+      version,
+      nombreArchivo,
+      rutaArchivo: rutaArchivo.split(path.sep).join('/'),
+      urlArchivo,
+      mimeType: documentoMimeTypePdf,
+      tamanoBytes: contenidoPdf.length,
+      hashSha256,
+      destinatarioEmail: cleanOptionalText(payload.destinatarioEmail),
+      emitidoPor_id: emitidoPorId,
+      fechaEmision: new Date(),
+    };
+
+    const atencionActualizada = await Atencion.findByIdAndUpdate(
+      atencion._id,
+      {
+        $push: { documentosClinicos: documento },
+        $set: { usuarioModifica_id: emitidoPorId, fechaHora_Modifica: new Date() },
+      },
+      { new: true },
+    ).populate(atencionPopulate);
+
+    return res.status(200).json(
+      buildResponse({
+        data: {
+          documento,
+          atencion: atencionActualizada,
+        },
+        mensaje: 'Documento emitido correctamente',
+      }),
+    );
+  } catch {
+    return res.status(200).json(
+      buildResponse({
+        error: true,
+        codigo: 500,
+        mensaje: 'Error al emitir documento de la atención',
       }),
     );
   }

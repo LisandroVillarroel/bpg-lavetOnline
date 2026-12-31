@@ -146,6 +146,27 @@ const SnapshotClinicoSchema = new Schema(
   { _id: false },
 );
 
+const DocumentoClinicoSchema = new Schema(
+  {
+    tipo: {
+      type: String,
+      enum: ['RECETA_INDICACIONES'],
+      required: true,
+    },
+    version: { type: Number, min: 1, required: true },
+    nombreArchivo: { type: String, required: true },
+    rutaArchivo: { type: String, required: true },
+    urlArchivo: { type: String, required: true },
+    mimeType: { type: String, default: 'application/pdf' },
+    tamanoBytes: { type: Number, min: 1, required: true },
+    hashSha256: { type: String, required: true },
+    destinatarioEmail: { type: String, trim: true },
+    emitidoPor_id: { type: Schema.Types.ObjectId, ref: 'usuarios' },
+    fechaEmision: { type: Date, default: Date.now },
+  },
+  { _id: true },
+);
+
 const AtencionSchema = new Schema({
   ficha_Id: { type: Schema.Types.ObjectId, ref: 'Ficha', required: true },
   empresa_Id: { type: Schema.Types.ObjectId, ref: 'Empresa', required: true },
@@ -167,6 +188,7 @@ const AtencionSchema = new Schema({
   cobros: [CobroAtencionSchema],
   resumenCobro: { type: ResumenCobroSchema, default: () => ({}) },
   pagos: { type: [PagoAtencionSchema], default: [] },
+  documentosClinicos: { type: [DocumentoClinicoSchema], default: [] },
   snapshotClinico: { type: SnapshotClinicoSchema },
   estado: { type: String, enum: ['Activo', 'Borrado'], default: 'Activo' },
   usuarioCrea_id: { type: Schema.Types.ObjectId, ref: 'usuarios' },
